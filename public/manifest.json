@@ -1,0 +1,24 @@
+{
+  "name": "소설게임 — 위례동 오픈월드",
+  "short_name": "소설게임",
+  "description": "송파구 위례동 위례솔중~중앙광장 단일 서버 탑뷰 도트 오픈월드 게임",
+  "start_url": "/",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0e131a",
+  "theme_color": "#0e131a",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

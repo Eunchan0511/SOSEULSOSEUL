@@ -1,0 +1,12 @@
+{
+  "name": "novel-game",
+  "version": "1.0.0",
+  "description": "소설게임 — 송파구 위례동 오픈월드 단일 서버 탑뷰 도트 액션 RPG (PWA)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

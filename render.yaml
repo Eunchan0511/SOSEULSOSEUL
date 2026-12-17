@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: novel-game-wirye
+    env: node
+    plan: free
+    buildCommand: ""
+    startCommand: "npm start"
+    healthCheckPath: "/health"
+    # envVars:
+    #   - key: DEFAULT_HOME
+    #     value: wiki
