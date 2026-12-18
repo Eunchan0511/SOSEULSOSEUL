@@ -829,60 +829,51 @@ server.on("upgrade", (req, socket) => {
           const action = String(msg.action || "");
           const ix = Number(msg.x) || client.player.x;
           const iy = Number(msg.y) || client.player.y;
-          const cdMs = Math.max(1500, Math.min(30000, Number(msg.cdMs) || 10000));
-          const text = String(msg.text || "").slice(0, 60);
+          const cdMs = Math.max(1000, Math.min(30000, Number(msg.cdMs) || 10000));
+          const text = String(msg.text || "").slice(0, 64);
           const color = String(msg.color || "#38BDF8").slice(0, 24);
+          const aoeRadius = Math.max(0, Math.min(360, Number(msg.aoeRadius) || 0));
+          const aoeDmg = Math.max(0, Math.min(480, Number(msg.aoeDmg) || 0));
+          const pushForce = Math.max(0, Math.min(18, Number(msg.pushForce) || 0));
 
-          if (targetKind === "prop" && action === "barrel") {
-            const prop = WIRYE_MAP.getPropById ? WIRYE_MAP.getPropById(targetId) : null;
-            if (prop && (prop.cdUntil || 0) > Date.now()) return;
-            if (WIRYE_MAP.setPropCooldown) WIRYE_MAP.setPropCooldown(targetId, cdMs);
-            // Barrel AoE damage to nearby monsters
+          if (targetKind === "prop" && targetId && WIRYE_MAP.setPropCooldown && !msg.noCd) {
+            WIRYE_MAP.setPropCooldown(targetId, cdMs);
+          }
+
+          if (aoeRadius > 0 && (aoeDmg > 0 || pushForce > 0)) {
             for (const m of Array.from(monsters.values())) {
               if (m.stationary) continue;
               const d = Math.hypot(m.x - ix, m.y - iy);
-              if (d <= 220) {
-                const dmg = 260;
-                m.hp -= dmg;
+              if (d <= aoeRadius) {
                 const ang = Math.atan2(m.y - iy, m.x - ix);
-                m.vx = Math.cos(ang) * 10;
-                m.vy = Math.sin(ang) * 10;
-                m.stun = Math.max(m.stun || 0, 18);
-                if (m.hp <= 0) {
-                  monsters.delete(m.id);
-                  broadcast({
-                    type: "monster_killed",
-                    mid: m.id,
-                    kind: m.kind,
-                    name: m.name,
-                    xp: m.xp,
-                    killerId: id,
-                    killerNick: client.player.nick,
-                    x: m.x,
-                    y: m.y
-                  });
-                  matchManager.onMonsterKilled(m, client);
-                } else {
-                  broadcast({ type: "monster_fx", mid: m.id, dmg, x: m.x, y: m.y, color: "#F97316", by: id });
+                if (pushForce > 0) {
+                  m.vx = Math.cos(ang) * pushForce;
+                  m.vy = Math.sin(ang) * pushForce;
+                  m.stun = Math.max(m.stun || 0, 16);
+                }
+                if (aoeDmg > 0) {
+                  m.hp -= aoeDmg;
+                  if (m.hp <= 0) {
+                    monsters.delete(m.id);
+                    broadcast({
+                      type: "monster_killed", mid: m.id, kind: m.kind, name: m.name,
+                      xp: m.xp, killerId: id, killerNick: client.player.nick, x: m.x, y: m.y
+                    });
+                    matchManager.onMonsterKilled(m, client);
+                  } else {
+                    broadcast({ type: "monster_fx", mid: m.id, dmg: aoeDmg, x: m.x, y: m.y, color, by: id });
+                  }
                 }
               }
             }
-          } else if (targetKind === "prop" && WIRYE_MAP.setPropCooldown) {
-            WIRYE_MAP.setPropCooldown(targetId, cdMs);
           }
 
           broadcast({
             type: "interact_fx",
-            cid: id,
-            nick: client.player.nick,
-            targetKind,
-            targetId,
-            action,
-            x: ix,
-            y: iy,
-            text,
-            color,
-            cdMs
+            cid: id, nick: client.player.nick,
+            targetKind, targetId, action,
+            x: ix, y: iy, text, color, cdMs,
+            extra: msg.extra || null
           });
         } else if (msg.type === "hit_monster" && client.player) {
           if (client.player.rbcControlledUntil > Date.now()) return;
