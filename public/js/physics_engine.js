@@ -9,7 +9,7 @@
 (function (global) {
   "use strict";
 
-  const MAX_PROPS = 28;
+  const MAX_PROPS = 36;
   const MAX_DEBRIS = 90;
 
   const PROP_SPECS = {
@@ -82,7 +82,7 @@
     if (state.spawnedCells.size > 160) state.spawnedCells.clear();
     if (state.props.length >= MAX_PROPS) return;
 
-    const CELL_SIZE = 520;
+    const CELL_SIZE = 440;
     const gx0 = Math.max(1, Math.floor((px - 1050) / CELL_SIZE));
     const gy0 = Math.max(1, Math.floor((py - 1050) / CELL_SIZE));
     const gx1 = Math.min(Math.floor((WIRYE_MAP.WORLD_W - 200) / CELL_SIZE), Math.floor((px + 1050) / CELL_SIZE));
@@ -104,9 +104,9 @@
 
         const distFromPlayer = Math.hypot(ox - px, oy - py);
         if (distFromPlayer < 250 || distFromPlayer > 1120) continue;
-        // Keep exact spawn plaza clear (within 220px of SPAWN) and central fountain core clear
-        if (Math.hypot(ox - WIRYE_MAP.SPAWN_X, oy - WIRYE_MAP.SPAWN_Y) <= 220) continue;
-        if (Math.hypot(ox - WIRYE_MAP.BOSS_X, oy - WIRYE_MAP.BOSS_Y) <= 285) continue;
+        // Keep exact spawn plaza clear (within 180px of SPAWN) and central fountain core clear
+        if (Math.hypot(ox - WIRYE_MAP.SPAWN_X, oy - WIRYE_MAP.SPAWN_Y) <= 180) continue;
+        if (Math.hypot(ox - WIRYE_MAP.BOSS_X, oy - WIRYE_MAP.BOSS_Y) <= 215) continue;
 
         const kind = PROP_KINDS[h % PROP_KINDS.length];
         const spec = PROP_SPECS[kind];

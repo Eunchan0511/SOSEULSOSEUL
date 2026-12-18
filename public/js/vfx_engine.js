@@ -10,6 +10,33 @@
 
   const MAX_PARTICLES = 260;
 
+  function sampleCirculatoryPath(cx, cy, loopKind, phase, rx, ry) {
+    const p = ((phase % 1) + 1) % 1;
+    const a = p * Math.PI * 2;
+    const Rx = rx || 175;
+    const Ry = ry || 135;
+    if (loopKind === "lung") {
+      const rLx = Rx * 0.66;
+      const rLy = Ry * 0.48;
+      // Start at heart (cx, cy), rise up right side (deoxygenated -> lungs), return down left side (oxygenated -> heart)
+      const x = cx + Math.sin(a) * rLx;
+      const y = cy - rLy * (1 - Math.cos(a));
+      const dxdt = Math.cos(a) * rLx;
+      const dydt = -rLy * Math.sin(a);
+      const len = Math.hypot(dxdt, dydt) || 1;
+      return { x, y, tx: dxdt / len, ty: dydt / len, oxy: p >= 0.5 };
+    }
+    const rSx = Rx * 1.0;
+    const rSy = Ry * 0.68;
+    // Systemic loop below heart: left side oxygenated down -> body capillaries -> right side deoxygenated up to heart
+    const x = cx - Math.sin(a) * rSx;
+    const y = cy + rSy * (1 - Math.cos(a));
+    const dxdt = -Math.cos(a) * rSx;
+    const dydt = rSy * Math.sin(a);
+    const len = Math.hypot(dxdt, dydt) || 1;
+    return { x, y, tx: dxdt / len, ty: dydt / len, oxy: p < 0.5 };
+  }
+
   function createVfxState() {
     return {
       shake: 0,
@@ -598,6 +625,160 @@
         ctx.strokeRect(e.x - 16, e.y - 16, 32, 32);
         ctx.setLineDash([]);
         ctx.restore();
+      } else if (e.type === "circulatory_system") {
+        const cx = e.cx != null ? e.cx : e.x;
+        const cy = e.cy != null ? e.cy : e.y;
+        const rx = e.rx || 175;
+        const ry = e.ry || 135;
+        const rLungX = rx * 0.66;
+        const rLungY = ry * 0.48;
+        const rSysX = rx * 1.0;
+        const rSysY = ry * 0.68;
+        const fade = Math.min(1, e.life / 30, ((e.maxLife || 360) - e.life + 15) / 15);
+        const pulse = 0.85 + 0.15 * Math.sin(tick * 0.25);
+
+        ctx.save();
+        ctx.globalAlpha = fade;
+
+        // Soft medical blueprint aura around heart
+        const hg = ctx.createRadialGradient(cx, cy, 8, cx, cy, Math.max(rx, ry) * 1.35);
+        hg.addColorStop(0, "rgba(244, 63, 94, 0.22)");
+        hg.addColorStop(0.55, "rgba(56, 189, 248, 0.08)");
+        hg.addColorStop(1, "rgba(244, 63, 94, 0)");
+        ctx.fillStyle = hg;
+        ctx.beginPath();
+        ctx.arc(cx, cy + (rSysY - rLungY) * 0.5, Math.max(rx, ry) * 1.3, 0, Math.PI * 2);
+        ctx.fill();
+
+        const drawCircuit = (loopKind) => {
+          const steps = 40;
+          for (let s = 0; s < steps; s++) {
+            const p0 = s / steps;
+            const p1 = (s + 1) / steps;
+            const a0 = sampleCirculatoryPath(cx, cy, loopKind, p0, rx, ry);
+            const a1 = sampleCirculatoryPath(cx, cy, loopKind, p1, rx, ry);
+            // Anatomical split: right half deoxygenated (blue), left half oxygenated (crimson)
+            const isOxy = a0.oxy;
+            ctx.beginPath();
+            ctx.moveTo(a0.x, a0.y);
+            ctx.lineTo(a1.x, a1.y);
+            ctx.strokeStyle = isOxy ? "rgba(244, 63, 94, 0.72)" : "rgba(56, 189, 248, 0.72)";
+            ctx.lineWidth = loopKind === "lung" ? 7 : 8.5;
+            ctx.lineCap = "round";
+            ctx.stroke();
+
+            ctx.strokeStyle = isOxy ? "rgba(255, 228, 230, 0.65)" : "rgba(224, 242, 254, 0.65)";
+            ctx.lineWidth = 2.2;
+            ctx.stroke();
+          }
+
+          // Directional flow chevrons along blood vessel
+          const arrowPhases = [0.16, 0.38, 0.62, 0.84];
+          for (const baseP of arrowPhases) {
+            const ph = (baseP + (tick * 0.008)) % 1;
+            const pt = sampleCirculatoryPath(cx, cy, loopKind, ph, rx, ry);
+            const ang = Math.atan2(pt.ty, pt.tx);
+            ctx.save();
+            ctx.translate(pt.x, pt.y);
+            ctx.rotate(ang);
+            ctx.beginPath();
+            ctx.moveTo(6, 0);
+            ctx.lineTo(-4, -4);
+            ctx.lineTo(-4, 4);
+            ctx.closePath();
+            ctx.fillStyle = pt.oxy ? "#FDA4AF" : "#7DD3FC";
+            ctx.fill();
+            ctx.restore();
+          }
+        };
+
+        drawCircuit("lung");
+        drawCircuit("systemic");
+
+        // Pulmonary capillary bed node (top) & Systemic capillary bed node (bottom)
+        const drawCapillary = (x, y, label, col) => {
+          ctx.save();
+          ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
+          ctx.strokeStyle = col;
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.roundRect(x - 36, y - 10, 72, 20, 10);
+          ctx.fill();
+          ctx.stroke();
+          ctx.font = "900 10px 'Jua', sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillStyle = "#F8FAFC";
+          ctx.fillText(label, x, y + 0.5);
+          ctx.restore();
+        };
+        drawCapillary(cx, cy - rLungY * 2, "허파순환", "#FB7185");
+        drawCapillary(cx, cy + rSysY * 2, "온몸순환", "#38BDF8");
+
+        // Heart core pulse emblem around caster (cx, cy)
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        ctx.strokeStyle = "rgba(251, 113, 133, 0.9)";
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 18 * pulse, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        // Flowing corpuscles (RBC, WBC, Platelets) along both loops
+        if (Array.isArray(e.cells)) {
+          for (const c of e.cells) {
+            const pt = sampleCirculatoryPath(cx, cy, c.loop, c.phase % 1, rx, ry);
+            ctx.save();
+            ctx.translate(pt.x, pt.y);
+            if (c.kind === "rbc") {
+              // Biconcave crimson RBC disc + grab halo if carrying
+              ctx.fillStyle = "#E11D48";
+              ctx.strokeStyle = "#FDA4AF";
+              ctx.lineWidth = 1.8;
+              ctx.beginPath();
+              ctx.ellipse(0, 0, c.carryId ? 13 : 9.5, c.carryId ? 10 : 7.5, Math.atan2(pt.ty, pt.tx), 0, Math.PI * 2);
+              ctx.fill();
+              ctx.stroke();
+              ctx.fillStyle = "#881337";
+              ctx.beginPath();
+              ctx.ellipse(0, 0, 4.2, 2.8, Math.atan2(pt.ty, pt.tx), 0, Math.PI * 2);
+              ctx.fill();
+            } else if (c.kind === "wbc") {
+              // Glowing white-cyan spiky leukocyte
+              ctx.fillStyle = "#F0F9FF";
+              ctx.strokeStyle = "#38BDF8";
+              ctx.lineWidth = 2;
+              ctx.beginPath();
+              ctx.arc(0, 0, 8.5, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.stroke();
+              ctx.fillStyle = "#6366F1";
+              ctx.beginPath();
+              ctx.arc(-2, -1, 2.8, 0, Math.PI * 2);
+              ctx.arc(2.2, 1.5, 2.4, 0, Math.PI * 2);
+              ctx.fill();
+            } else {
+              // Golden star-shard platelet
+              ctx.fillStyle = "#FDE047";
+              ctx.strokeStyle = "#F59E0B";
+              ctx.lineWidth = 1.6;
+              ctx.beginPath();
+              for (let k = 0; k < 6; k++) {
+                const a = (k / 6) * Math.PI * 2 + tick * 0.1;
+                const rad = k % 2 === 0 ? 7.5 : 3.5;
+                if (k === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
+                else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+              }
+              ctx.closePath();
+              ctx.fill();
+              ctx.stroke();
+            }
+            ctx.restore();
+          }
+        }
+
+        ctx.restore();
       } else if (e.type === "afterimage") {
         const fade = Math.max(0.08, e.life / (e.maxLife || 16));
         const sc = e.giraffe ? 1.5 : 1;
@@ -659,6 +840,25 @@
       ctx.fill();
       ctx.strokeStyle = "rgba(253, 224, 71, 0.75)";
       ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (pl.rbcCarryTimer > 0 || pl.rbcCarry) {
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      const rad = 28 + Math.sin(tick * 0.35) * 2.5;
+      const g = ctx.createRadialGradient(pl.x, pl.y - 4, 6, pl.x, pl.y - 4, rad);
+      g.addColorStop(0, "rgba(255, 228, 230, 0.25)");
+      g.addColorStop(0.65, "rgba(244, 63, 94, 0.42)");
+      g.addColorStop(1, "rgba(244, 63, 94, 0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(pl.x, pl.y - 4, rad, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#FDA4AF";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(pl.x, pl.y - 4, rad - 3, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
@@ -874,6 +1074,25 @@
             const dr = 16 + prog * 22;
             drawStarFlare(ctx, xDist + Math.cos(da) * dr, Math.sin(da) * dr, 6.5, 2.2, "#BAE6FD");
           }
+        } else if (e.style === "taekwondo_kick") {
+          // 전현준: 태권도 발차기 쾌속 시안-화이트 회오리 발차기 호
+          const kickProg = Math.min(1, prog * 1.35);
+          const a0 = e.ang + sp - kickProg * (sp * 2.15);
+          const a1 = e.ang + sp * 0.92;
+          const drawFrom = Math.min(a0, a1);
+          const drawTo = Math.max(a0, a1);
+          ctx.save();
+          ctx.globalCompositeOperation = "lighter";
+          ctx.globalAlpha = ratio * 0.65;
+          drawCrescentSlash(ctx, e.x, e.y, e.r + 5, drawFrom, drawTo, 28, e.color || "#38BDF8");
+          ctx.restore();
+          ctx.globalAlpha = Math.min(1, ratio * 1.35);
+          drawCrescentSlash(ctx, e.x, e.y, e.r, drawFrom, drawTo, 20, "#0EA5E9");
+          drawCrescentSlash(ctx, e.x, e.y, e.r + 2, drawFrom, drawFrom + (drawTo - drawFrom) * 0.45, 7, "#F0F9FF");
+          // Shockwave wind streaks radiating along kick tip
+          const tipX = e.x + Math.cos(a0) * (e.r + 4);
+          const tipY = e.y + Math.sin(a0) * (e.r + 4);
+          drawStarFlare(ctx, tipX, tipY, 13 * ratio + 3, 4, "#E0F2FE");
         } else if (e.style === "electro_slash") {
           // 신동빈: 전격 인디고 검격 + 외곽 지그재그 번개 호
           const sweepAng = (e.ang - sp) + Math.min(1.15, prog * 1.2) * (sp * 2);
@@ -1235,6 +1454,160 @@
         ctx.lineWidth = 1.8;
         ctx.stroke();
         ctx.restore();
+      } else if (e.type === "rbc_grab") {
+        // 적혈구 포획 구체 + 끌어당김 잔상
+        const ratio = Math.max(0, e.life / (e.maxLife || 16));
+        const r = (e.r || 24) * (1.25 - 0.35 * ratio);
+        ctx.save();
+        ctx.translate(e.x, e.y);
+        ctx.globalCompositeOperation = "lighter";
+        const g = ctx.createRadialGradient(0, 0, 2, 0, 0, r);
+        g.addColorStop(0, toRgba("#FFE4E6", ratio * 0.95));
+        g.addColorStop(0.55, toRgba("#F43F5E", ratio * 0.72));
+        g.addColorStop(1, "rgba(225,29,72,0)");
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = toRgba("#FDA4AF", ratio * 0.9);
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, r * 0.8, r * 0.52, e.ang || 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      } else if (e.type === "wbc_orb") {
+        // 백혈구 추적 구체 (이혜나)
+        const ratio = Math.min(1, e.life / 12);
+        ctx.save();
+        ctx.translate(e.x, e.y);
+        ctx.globalCompositeOperation = "lighter";
+        const g = ctx.createRadialGradient(0, 0, 2, 0, 0, 18);
+        g.addColorStop(0, "#FFFFFF");
+        g.addColorStop(0.45, "#BAE6FD");
+        g.addColorStop(1, "rgba(56,189,248,0)");
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(0, 0, 18 * ratio, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        ctx.save();
+        ctx.translate(e.x, e.y);
+        ctx.fillStyle = "#F0F9FF";
+        ctx.strokeStyle = "#38BDF8";
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(0, 0, 8.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // Multi-lobed neutrophil nucleus
+        ctx.fillStyle = "#6366F1";
+        ctx.beginPath();
+        ctx.arc(-2.4, -1.5, 2.7, 0, Math.PI * 2);
+        ctx.arc(2.5, 1.4, 2.4, 0, Math.PI * 2);
+        ctx.arc(-0.5, 2.6, 2.1, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      } else if (e.type === "platelet_heal") {
+        // 혈소판 50% 회복 골든 크리스탈 링
+        const ratio = Math.max(0, e.life / (e.maxLife || 28));
+        const prog = 1 - ratio;
+        const rad = 16 + prog * 36;
+        ctx.save();
+        ctx.translate(e.x, e.y);
+        ctx.globalCompositeOperation = "lighter";
+        ctx.strokeStyle = toRgba("#FACC15", ratio * 0.9);
+        ctx.lineWidth = 3.2 * ratio + 1;
+        ctx.beginPath();
+        ctx.arc(0, 0, rad, 0, Math.PI * 2);
+        ctx.stroke();
+        for (let k = 0; k < 6; k++) {
+          const a = (k / 6) * Math.PI * 2 + prog * 2.5;
+          drawStarFlare(ctx, Math.cos(a) * rad * 0.85, Math.sin(a) * rad * 0.85, 9 * ratio + 2, 3, "#FEF08A");
+        }
+        ctx.restore();
+      } else if (e.type === "self_destruct_blast") {
+        // 정시우 자폭 이단 충격파 (김준혁 힐 반경 내 몰살코어 + 외곽 반경 폭발)
+        const ratio = Math.max(0, e.life / (e.maxLife || 34));
+        const prog = 1 - ratio;
+        const rIn = e.innerR || 280;
+        const rOut = e.outerR || 460;
+        const expIn = rIn * (0.28 + 0.72 * Math.min(1, prog * 1.45));
+        const expOut = rOut * (0.20 + 0.80 * Math.min(1, prog * 1.25));
+
+        ctx.save();
+        ctx.translate(e.x, e.y);
+        ctx.globalCompositeOperation = "lighter";
+
+        // Outer blast radial gradient
+        const og = ctx.createRadialGradient(0, 0, expIn * 0.25, 0, 0, expOut);
+        og.addColorStop(0, toRgba("#FEF08A", ratio * 0.92));
+        og.addColorStop(0.45, toRgba("#F97316", ratio * 0.65));
+        og.addColorStop(0.82, toRgba("#EF4444", ratio * 0.35));
+        og.addColorStop(1, "rgba(239,68,68,0)");
+        ctx.fillStyle = og;
+        ctx.beginPath();
+        ctx.arc(0, 0, expOut, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Inner annihilation zone shock ring (280px)
+        ctx.strokeStyle = toRgba("#FEF9C3", ratio * 0.96);
+        ctx.lineWidth = Math.max(2, 11 * ratio);
+        ctx.beginPath();
+        ctx.arc(0, 0, expIn, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Outer blast perimeter ring (460px)
+        ctx.strokeStyle = toRgba("#FB7185", ratio * 0.85);
+        ctx.lineWidth = Math.max(1.5, 6 * ratio);
+        ctx.beginPath();
+        ctx.arc(0, 0, expOut, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Radial detonation flares
+        for (let i = 0; i < 12; i++) {
+          const a = (i / 12) * Math.PI * 2 + prog * 0.3;
+          ctx.strokeStyle = toRgba("#FDBA74", ratio * 0.8);
+          ctx.lineWidth = 3 * ratio + 1;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a) * 18, Math.sin(a) * 18);
+          ctx.lineTo(Math.cos(a) * expOut * 0.88, Math.sin(a) * expOut * 0.88);
+          ctx.stroke();
+        }
+        ctx.restore();
+      } else if (e.type === "ki_wave") {
+        // 전현준 태권도 궁극기: 장풍 기공파
+        const ang = Math.atan2(e.dy || 0, e.dx || 1);
+        const r = e.r || 36;
+        const fade = Math.min(1, e.life / 12);
+        ctx.save();
+        ctx.translate(e.x, e.y);
+        ctx.rotate(ang);
+        ctx.globalAlpha = fade;
+        ctx.globalCompositeOperation = "lighter";
+
+        const wg = ctx.createRadialGradient(8, 0, 4, 4, 0, r * 1.45);
+        wg.addColorStop(0, "#FFFFFF");
+        wg.addColorStop(0.35, "#BAE6FD");
+        wg.addColorStop(0.7, "#0EA5E9");
+        wg.addColorStop(1, "rgba(2,132,199,0)");
+        ctx.fillStyle = wg;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, r * 1.45, r * 1.15, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Crescent palm shock front
+        ctx.strokeStyle = "#E0F2FE";
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.arc(-6, 0, r * 1.05, -Math.PI * 0.44, Math.PI * 0.44);
+        ctx.stroke();
+
+        // Trailing ki wind streaks
+        ctx.fillStyle = "#7DD3FC";
+        ctx.fillRect(-r * 1.65, -7, r * 0.9, 3.2);
+        ctx.fillRect(-r * 1.4, 4, r * 0.75, 2.8);
+        ctx.restore();
       }
     }
   }
@@ -1352,13 +1725,26 @@
 
     if (pl && !pl.dead) {
       let edgeColor = null;
-      if (pl.berserkTimer > 0) edgeColor = "rgba(244, 63, 94, 0.34)";
+      if (pl.rbcControlledTimer > 0) {
+        const va = (0.24 + 0.08 * Math.sin(tick * 0.22)).toFixed(3);
+        const edgeGrad = ctx.createRadialGradient(
+          W * 0.5, H * 0.5, Math.min(W, H) * 0.28,
+          W * 0.5, H * 0.5, Math.max(W, H) * 0.72
+        );
+        edgeGrad.addColorStop(0, "rgba(225, 29, 72, 0)");
+        edgeGrad.addColorStop(1, `rgba(225, 29, 72, ${va})`);
+        ctx.fillStyle = edgeGrad;
+        ctx.fillRect(0, 0, W, H);
+        edgeColor = "rgba(244, 63, 94, 0.72)";
+      }
+      else if (pl.rbcCapture && pl.rbcCarryTimer > 0) edgeColor = "rgba(251, 113, 133, 0.44)";
+      else if (pl.berserkTimer > 0) edgeColor = "rgba(244, 63, 94, 0.34)";
       else if (pl.giraffeTimer > 0) edgeColor = "rgba(250, 204, 21, 0.28)";
       else if (pl.trailTimer > 0 || pl.uDashTimer > 0) edgeColor = "rgba(34, 211, 238, 0.30)";
 
       if (edgeColor) {
         ctx.strokeStyle = edgeColor;
-        ctx.lineWidth = 6 + Math.sin(tick * 0.25) * 2;
+        ctx.lineWidth = pl.rbcControlledTimer > 0 ? (8 + Math.sin(tick * 0.25) * 2.5) : (6 + Math.sin(tick * 0.25) * 2);
         ctx.strokeRect(3, 3, W - 6, H - 6);
       }
 
@@ -1378,6 +1764,7 @@
 
   global.VFX_ENGINE = {
     createVfxState,
+    sampleCirculatoryPath,
     addShake,
     addFlash,
     addDmgVignette,

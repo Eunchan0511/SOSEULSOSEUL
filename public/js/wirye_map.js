@@ -1,25 +1,27 @@
 /**
- * 소설게임 — 송파구 위례동 초대형 정사각형 오픈월드 (32,000 x 32,000)
- * - 1024x1024 공간 해시 그리드(32x32 셀) 기반 실시간 뷰포트 컬링 & O(1) 충돌 판정
- * - 기본 이속(7.2 px/frame) 기준 좌우 끝 주파 1분 이상(약 62~74초) 걸리는 대규모 정사각형 오픈월드
- * - IMG_4796.jpeg 위례동 배치('학' 위례솔중 ~ 스타필드시티 ~ 휴먼링/호수공원 ~ 트랜짓몰 ~ '중' 중앙광장 ~ 창곡천/남위례역) + 동서남북 외곽 단지
+ * 소설게임 — 송파구 위례동 컴팩트 브롤 오픈월드 (21,600 x 21,600 · 기존 대비 2/3 축소 + 엄폐물 배치)
+ * - 1024x1024 공간 해시 그리드(22x22 셀) 기반 실시간 뷰포트 컬링 & O(1) 충돌 판정
+ * - 브롤스타즈 스타일의 다층 엄폐물(파괴 가능 벽돌벽·나무상자·화단 & 파괴 불가 철제 블록)을 맵 전역·핵심 전장에 배치
+ * - IMG_4796.jpeg 위례동 배치('학' 위례솔중 ~ 스타필드시티 ~ 휴먼링/호수공원 ~ 트랜짓몰 ~ '중' 중앙광장 ~ 창곡천/남위례역)
  * - 맵 캔버스 위 지역/건물 이름표는 오직 3개('위례솔중학교', '위례 중앙광장', '스타필드시티')만 표시
  */
 (function (global) {
   "use strict";
 
-  const WORLD_W = 32000;
-  const WORLD_H = 32000;
+  const MAP_SCALE = 0.675; // 21600 / 32000 (~2/3 축소)
+  const WORLD_W = 21600;
+  const WORLD_H = 21600;
   const CELL = 1024;
-  const GRID_N = 32; // 32 * 1024 = 32768 >= 32000
+  const GRID_N = 22; // 22 * 1024 = 22528 >= 21600
+  const sc = (v) => Math.round(v * MAP_SCALE);
 
   // '학' 위례솔중학교 운동장(좌하단) & '중' 위례 중앙광장 바닥분수(상중앙)
-  const SPAWN_X = 7200;
-  const SPAWN_Y = 27800;
-  const BOSS_X = 18800;
-  const BOSS_Y = 10900;
+  const SPAWN_X = sc(7200);  // 4860
+  const SPAWN_Y = sc(27800); // 18765
+  const BOSS_X = sc(18800);  // 12690
+  const BOSS_Y = sc(10900);  // 7358
 
-  const BUILDINGS = []; // { id, x, y, w, h, roof, wall, style, label, maxHp, hp, destroyed, respawnAt, hitFlash, shakeTimer, crackSeed, stamp }
+  const BUILDINGS = []; // { id, x, y, w, h, roof, wall, style, label, isCover, indestructible, maxHp, hp, destroyed, respawnAt, hitFlash, shakeTimer, crackSeed, stamp }
   const PADS = [];      // { x, y, w, h, playground, stamp }
   const TREES = [];     // { x, y, r, stamp }
   const ROADS = [];     // { pts, width, sixLane, minX, minY, maxX, maxY }
@@ -43,33 +45,44 @@
   }
 
   function addRoad(pts, width, sixLane) {
+    const scaledPts = pts.map(([x, y]) => [sc(x), sc(y)]);
+    const scaledW = Math.max(54, Math.round(width * 0.78));
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-    for (const [x, y] of pts) {
+    for (const [x, y] of scaledPts) {
       if (x < minX) minX = x;
       if (y < minY) minY = y;
       if (x > maxX) maxX = x;
       if (y > maxY) maxY = y;
     }
-    const pad = width + 40;
-    ROADS.push({ pts, width, sixLane: !!sixLane, minX: minX - pad, minY: minY - pad, maxX: maxX + pad, maxY: maxY + pad });
+    const pad = scaledW + 40;
+    ROADS.push({ pts: scaledPts, width: scaledW, sixLane: !!sixLane, minX: minX - pad, minY: minY - pad, maxX: maxX + pad, maxY: maxY + pad });
   }
 
   function computeBuildingMaxHp(w, h, style) {
+    if (style === "cover_iron") return 9999;
+    if (style === "cover_wall") return Math.max(320, Math.min(480, Math.round((w * h) / 14)));
+    if (style === "cover_crate") return Math.max(220, Math.min(320, Math.round((w * h) / 11)));
+    if (style === "cover_hedge") return Math.max(240, Math.min(360, Math.round((w * h) / 13)));
     if (style === "starfield") return 1800;
     if (style === "station") return 1500;
     if (style === "school") return 1100;
     if (style === "terrace_right" || style === "terrace_left") return 1200;
-    return Math.max(550, Math.min(1000, Math.round((w * h) / 280)));
+    return Math.max(550, Math.min(1000, Math.round((w * h) / 130)));
   }
 
-  function addBld(x, y, w, h, roof, wall, style, label) {
+  function addBldRaw(x, y, w, h, roof, wall, style, label) {
     const id = BUILDINGS.length;
-    const maxHp = computeBuildingMaxHp(w, h, style || "apt");
+    const st = style || "apt";
+    const isCover = st === "cover_wall" || st === "cover_crate" || st === "cover_iron" || st === "cover_hedge";
+    const indestructible = st === "cover_iron";
+    const maxHp = computeBuildingMaxHp(w, h, st);
     const b = {
       id,
-      x, y, w, h, roof, wall,
-      style: style || "apt",
+      x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h), roof, wall,
+      style: st,
       label: label || "",
+      isCover,
+      indestructible,
       maxHp,
       hp: maxHp,
       destroyed: false,
@@ -80,20 +93,25 @@
       stamp: 0
     };
     BUILDINGS.push(b);
-    insertRectToGrid(bldGrid, b, x - 30, y - 30, w + 60, h + 60);
+    insertRectToGrid(bldGrid, b, b.x - 30, b.y - 30, b.w + 60, b.h + 60);
+    return b;
+  }
+
+  function addBld(x, y, w, h, roof, wall, style, label) {
+    return addBldRaw(sc(x), sc(y), sc(w), sc(h), roof, wall, style, label);
   }
 
   function addPad(x, y, w, h, hasPlayground) {
-    const p = { x, y, w, h, playground: !!hasPlayground, stamp: 0 };
+    const p = { x: sc(x), y: sc(y), w: sc(w), h: sc(h), playground: !!hasPlayground, stamp: 0 };
     PADS.push(p);
-    insertRectToGrid(padGrid, p, x, y, w, h);
+    insertRectToGrid(padGrid, p, p.x, p.y, p.w, p.h);
   }
 
   function addTree(x, y, r) {
-    const rad = r || 22;
-    const t = { x, y, r: rad, stamp: 0 };
+    const rad = Math.max(18, Math.round((r || 22) * 0.85));
+    const t = { x: sc(x), y: sc(y), r: rad, stamp: 0 };
     TREES.push(t);
-    insertRectToGrid(treeGrid, t, x - rad * 2, y - rad * 2, rad * 4, rad * 4);
+    insertRectToGrid(treeGrid, t, t.x - rad * 2, t.y - rad * 2, rad * 4, rad * 4);
   }
 
   function addAptCluster(px, py, cols, rows, bw, bh, gx, gy, roof, wall, hasPlayground) {
@@ -121,7 +139,7 @@
   }
 
   // ===========================================================================
-  // 1. 도로망 정의 (IMG_4796.jpeg 전체 + 동서 외곽 확장, 정사각형 32000x32000)
+  // 1. 도로망 정의 (IMG_4796.jpeg 전체 + 동서 외곽, 정사각형 21600x21600 축소 적용)
   // ===========================================================================
   addRoad([[0, 12800], [32000, 12800]], 110, true);                                       // 위례중앙로
   addRoad([[0, 7800], [32000, 7800]], 96, true);                                         // 위례순환로
@@ -215,6 +233,196 @@
     [18100, 19400], [19500, 19400], [12800, 4500], [24200, 4500],
     [9700, 9600], [9700, 11800], [9700, 15200], [25900, 9800], [25900, 15200]
   ].forEach(([tx, ty]) => addTree(tx, ty, 24));
+
+  // ===========================================================================
+  // 3b. 브롤스타즈 스타일 엄폐물 배치 (고정 시드 해시 · 스폰/보스/수역 자동 회피)
+  // ===========================================================================
+  const COVER_EXCLUSIONS = [
+    // 위례솔중학교 안전 거점 & 중앙광장 보스 분수/스폰
+    { x: SPAWN_X, y: SPAWN_Y, r: 235 },
+    { x: BOSS_X, y: BOSS_Y, r: 270 },
+    { x: BOSS_X, y: BOSS_Y + 290, r: 155 },
+    // 중앙광장 레이드전 스폰 & 마물 거점
+    { x: 11980, y: 7358, r: 155 }, { x: 13400, y: 7358, r: 155 },
+    { x: 12690, y: 6581, r: 125 }, { x: 12690, y: 7965, r: 125 },
+    { x: 12184, y: 6851, r: 125 }, { x: 13196, y: 6851, r: 125 },
+    { x: 12184, y: 7864, r: 125 }, { x: 13196, y: 7864, r: 125 },
+    // 위례솔 마정석 공성전 스폰, 마정석 & 제어기
+    { x: 4867, y: 18772, r: 225 }, { x: 4867, y: 18374, r: 145 },
+    { x: 5549, y: 18772, r: 145 }, { x: 4867, y: 19440, r: 145 },
+    { x: 4205, y: 18826, r: 155 }, { x: 5366, y: 18461, r: 155 },
+    { x: 5468, y: 19271, r: 135 }, { x: 4320, y: 19305, r: 135 },
+    // 성좌 유물 밀수전 본진, 스폰 & 유물 거점
+    { x: 12690, y: 11779, r: 205 }, { x: 12690, y: 10091, r: 205 },
+    { x: 12690, y: 10935, r: 135 }, { x: 11981, y: 10935, r: 125 },
+    { x: 13399, y: 10935, r: 125 }, { x: 12116, y: 10226, r: 125 },
+    { x: 13264, y: 10226, r: 125 }, { x: 12116, y: 11610, r: 125 },
+    { x: 13264, y: 11610, r: 125 },
+    // 밤의 축제 추격전 스폰 & 옥수수 거점
+    { x: 5653, y: 11934, r: 155 }, { x: 4354, y: 11475, r: 155 },
+    { x: 5653, y: 10766, r: 155 }, { x: 6345, y: 11441, r: 155 },
+    { x: 5400, y: 12386, r: 155 }, { x: 4523, y: 11509, r: 125 },
+    { x: 4961, y: 11981, r: 125 }, { x: 6176, y: 11894, r: 125 },
+    { x: 6311, y: 11374, r: 125 }
+  ];
+
+  const COVER_STYLES = {
+    cover_wall: { roof: "#C2410C", wall: "#7C2D12" },
+    cover_crate: { roof: "#D97706", wall: "#92400E" },
+    cover_iron: { roof: "#64748B", wall: "#334155" },
+    cover_hedge: { roof: "#15803D", wall: "#64748B" }
+  };
+
+  function canPlaceCover(x, y, w, h, clearance = 88) {
+    if (x < 120 || y < 120 || x + w > WORLD_W - 120 || y + h > WORLD_H - 120) return false;
+    // 창곡천 수역 & 호수공원 연못 수역 제외
+    if (x < sc(25600) && x + w > sc(11500) && y < sc(6500) && y + h > sc(4950)) return false;
+    const cx = x + w * 0.5, cy = y + h * 0.5;
+    if (Math.hypot((cx - sc(14800)) / 920, (cy - sc(22600)) / 420) < 1.12) return false;
+
+    for (let i = 0; i < COVER_EXCLUSIONS.length; i++) {
+      const ex = COVER_EXCLUSIONS[i];
+      const nearX = Math.max(x - 16, Math.min(ex.x, x + w + 16));
+      const nearY = Math.max(y - 16, Math.min(ex.y, y + h + 16));
+      const dx = ex.x - nearX, dy = ex.y - nearY;
+      if (dx * dx + dy * dy <= ex.r * ex.r) return false;
+    }
+
+    const pad = Math.max(0, Number(clearance) || 0);
+    const gx0 = Math.max(0, Math.floor((x - pad - 30) / CELL));
+    const gy0 = Math.max(0, Math.floor((y - pad - 30) / CELL));
+    const gx1 = Math.min(GRID_N - 1, Math.floor((x + w + pad + 30) / CELL));
+    const gy1 = Math.min(GRID_N - 1, Math.floor((y + h + pad + 30) / CELL));
+    for (let gy = gy0; gy <= gy1; gy++) {
+      const row = gy * GRID_N;
+      for (let gx = gx0; gx <= gx1; gx++) {
+        const bucket = bldGrid[row + gx];
+        for (let i = 0; i < bucket.length; i++) {
+          const b = bucket[i];
+          if (x - pad < b.x + b.w && x + w + pad > b.x && y - pad < b.y + b.h && y + h + pad > b.y) {
+            return false;
+          }
+        }
+      }
+    }
+    return true;
+  }
+
+  function addCover(x, y, w, h, style = "cover_wall", clearance = 88) {
+    if (!canPlaceCover(x, y, w, h, clearance)) return null;
+    const pal = COVER_STYLES[style] || COVER_STYLES.cover_wall;
+    return addBldRaw(x, y, w, h, pal.roof, pal.wall, style, "");
+  }
+
+  function addCoverL(x, y, flipX, flipY, style = "cover_wall", clearance = 88) {
+    if (!canPlaceCover(x, y, 92, 84, clearance)) return false;
+    const pal = COVER_STYLES[style] || COVER_STYLES.cover_wall;
+    const hx = x;
+    const hy = flipY ? y + 42 : y;
+    const vx = flipX ? x + 50 : x;
+    const vy = flipY ? y : y + 42;
+    addBldRaw(hx, hy, 92, 42, pal.roof, pal.wall, style, "");
+    addBldRaw(vx, vy, 42, 42, pal.roof, pal.wall, style, "");
+    return true;
+  }
+
+  // 1) 위례 중앙광장 (BOSS_X = 12690, BOSS_Y = 7358) 대칭 엄폐 진형
+  addCoverL(BOSS_X - 420, BOSS_Y - 380, false, false, "cover_wall", 76);
+  addCoverL(BOSS_X + 328, BOSS_Y - 380, true, false, "cover_wall", 76);
+  addCoverL(BOSS_X - 420, BOSS_Y + 296, false, true, "cover_wall", 76);
+  addCoverL(BOSS_X + 328, BOSS_Y + 296, true, true, "cover_wall", 76);
+  addCover(BOSS_X - 500, BOSS_Y - 190, 54, 54, "cover_iron", 76);
+  addCover(BOSS_X - 500, BOSS_Y + 136, 54, 54, "cover_iron", 76);
+  addCover(BOSS_X + 446, BOSS_Y - 190, 54, 54, "cover_iron", 76);
+  addCover(BOSS_X + 446, BOSS_Y + 136, 54, 54, "cover_iron", 76);
+  addCover(BOSS_X - 54, BOSS_Y - 520, 108, 42, "cover_wall", 76);
+  addCover(BOSS_X - 54, BOSS_Y + 470, 108, 42, "cover_wall", 76);
+  for (const [dx, dy] of [[-680, -340], [620, -340], [-680, 290], [620, 290]]) {
+    addCover(BOSS_X + dx, BOSS_Y + dy, 46, 46, "cover_crate", 76);
+    addCover(BOSS_X + dx + 48, BOSS_Y + dy, 46, 46, "cover_crate", 0);
+  }
+  for (const [dx, dy] of [[-700, -48], [604, -48], [-48, -680], [-48, 638]]) {
+    addCover(BOSS_X + dx, BOSS_Y + dy, 96, 42, "cover_hedge", 76);
+  }
+
+  // 2) 위례솔중학교 외곽 & 마정석 공성전 엄폐 진형 (SPAWN_X = 4860, SPAWN_Y = 18765)
+  addCoverL(SPAWN_X - 360, SPAWN_Y - 300, false, false, "cover_wall", 76);
+  addCoverL(SPAWN_X + 268, SPAWN_Y - 300, true, false, "cover_wall", 76);
+  addCoverL(SPAWN_X - 360, SPAWN_Y + 216, false, true, "cover_wall", 76);
+  addCoverL(SPAWN_X + 268, SPAWN_Y + 216, true, true, "cover_wall", 76);
+  addCover(SPAWN_X - 460, SPAWN_Y - 22, 42, 92, "cover_hedge", 76);
+  addCover(SPAWN_X + 418, SPAWN_Y - 22, 42, 92, "cover_hedge", 76);
+  addCover(SPAWN_X + 510, SPAWN_Y + 280, 54, 54, "cover_iron", 76);
+  addCover(SPAWN_X - 564, SPAWN_Y + 280, 54, 54, "cover_iron", 76);
+  addCover(SPAWN_X - 54, SPAWN_Y + 460, 108, 42, "cover_crate", 76);
+  addCover(SPAWN_X - 54, SPAWN_Y - 500, 108, 42, "cover_crate", 76);
+
+  // 3) 위례 트랜짓몰 & 성좌 유물 밀수전 전장 (BOSS_X = 12690, cy = 10935)
+  addCover(12690 - 220, 10935 - 26, 54, 54, "cover_iron", 76);
+  addCover(12690 + 166, 10935 - 26, 54, 54, "cover_iron", 76);
+  addCoverL(12690 - 380, 10935 - 420, false, false, "cover_wall", 76);
+  addCoverL(12690 + 288, 10935 - 420, true, false, "cover_wall", 76);
+  addCoverL(12690 - 380, 10935 + 336, false, true, "cover_wall", 76);
+  addCoverL(12690 + 288, 10935 + 336, true, true, "cover_wall", 76);
+  for (let y = 2600; y <= 13500; y += 380) {
+    const mod = Math.floor(y / 380) % 3;
+    const style = mod === 0 ? "cover_hedge" : mod === 1 ? "cover_wall" : "cover_crate";
+    addCover(BOSS_X - 460, y, 86, 42, style, 82);
+    addCover(BOSS_X + 374, y + 60, 86, 42, style, 82);
+    if (mod === 2) addCover(BOSS_X - 24, y + 180, 52, 52, "cover_iron", 82);
+  }
+
+  // 4) 스타필드시티 골프장 & 밤의 축제 추격전 구역 (x: 3450..6400, y: 10800..12400)
+  for (let gx = 3520; gx <= 4680; gx += 380) {
+    for (let gy = 11060; gy <= 11960; gy += 360) {
+      const idx = Math.floor((gx + gy) / 360) % 4;
+      if (idx === 0) addCoverL(gx, gy, false, false, "cover_wall", 84);
+      else if (idx === 1) addCover(gx, gy, 52, 52, "cover_iron", 84);
+      else if (idx === 2) addCover(gx, gy, 92, 42, "cover_hedge", 84);
+      else addCover(gx, gy, 46, 46, "cover_crate", 84);
+    }
+  }
+  for (let px = 5280; px <= 6160; px += 340) {
+    addCover(px, 11880, 88, 42, "cover_wall", 84);
+    addCover(px + 120, 12220, 52, 52, "cover_iron", 84);
+  }
+  addCoverL(6040, 11120, true, false, "cover_wall", 80);
+  addCoverL(5100, 10880, false, false, "cover_wall", 80);
+
+  // 5) 위례 휴먼링 & 호수공원 (x: 7400..15800, y: 14100..16400)
+  for (let x = 7600; x <= 15600; x += 620) {
+    const pick = Math.floor(x / 620) % 3;
+    addCover(x, 14350, 92, 42, pick === 0 ? "cover_hedge" : "cover_wall", 88);
+    addCover(x + 220, 16120, 88, 42, pick === 1 ? "cover_crate" : "cover_hedge", 88);
+  }
+
+  // 6) 맵 전역 브롤스타즈 엄폐물 자동 배치 (420px 셀 · 결정론적 해시 · 최소 96px 통로 확보)
+  for (let gy = 420; gy <= WORLD_H - 420; gy += 420) {
+    for (let gx = 420; gx <= WORLD_W - 420; gx += 420) {
+      let h = ((gx * 73856093) ^ (gy * 19349663) ^ 0x517cc1b7) >>> 0;
+      if ((h % 100) >= 55) continue;
+      const ox = gx + (((h >>> 8) % 120) - 60);
+      const oy = gy + (((h >>> 16) % 120) - 60);
+      const kind = (h >>> 24) % 6;
+      if (kind === 0) {
+        addCover(ox, oy, 92, 42, "cover_wall", 96);
+      } else if (kind === 1) {
+        addCover(ox, oy, 42, 92, "cover_wall", 96);
+      } else if (kind === 2) {
+        addCoverL(ox, oy, ((h >>> 4) & 1) === 1, ((h >>> 5) & 1) === 1, "cover_wall", 96);
+      } else if (kind === 3) {
+        if (canPlaceCover(ox, oy, 94, 46, 96)) {
+          addBldRaw(ox, oy, 46, 46, COVER_STYLES.cover_crate.roof, COVER_STYLES.cover_crate.wall, "cover_crate", "");
+          addBldRaw(ox + 48, oy, 46, 46, COVER_STYLES.cover_crate.roof, COVER_STYLES.cover_crate.wall, "cover_crate", "");
+        }
+      } else if (kind === 4) {
+        if (((h >>> 6) & 1) === 0) addCover(ox, oy, 88, 42, "cover_hedge", 96);
+        else addCover(ox, oy, 42, 88, "cover_hedge", 96);
+      } else {
+        addCover(ox, oy, 52, 52, "cover_iron", 96);
+      }
+    }
+  }
 
   // ===========================================================================
   // 4. 실시간 뷰포트 렌더링 헬퍼 & 패턴 캐시
@@ -614,6 +822,20 @@
 
   function drawBuilding(ctx, b) {
     if (b.destroyed) {
+      if (b.isCover) {
+        ctx.save();
+        ctx.fillStyle = "rgba(15, 23, 42, 0.34)";
+        ctx.fillRect(b.x + 3, b.y + 3, b.w - 6, b.h - 6);
+        ctx.fillStyle = b.style === "cover_crate" ? "#78350F" : b.style === "cover_hedge" ? "#3F6212" : "#475569";
+        const seed = b.crackSeed || 11;
+        for (let k = 0; k < 5; k++) {
+          const rx = b.x + 5 + (((seed * (k + 3) * 31) % Math.max(8, b.w - 16)));
+          const ry = b.y + 5 + (((seed * (k + 7) * 23) % Math.max(8, b.h - 16)));
+          ctx.fillRect(rx, ry, 7 + (k % 3) * 2, 5 + ((k + 1) % 2) * 2);
+        }
+        ctx.restore();
+        return;
+      }
       // 파괴된 건물 폐허/잔해 바닥 (통행 가능)
       ctx.save();
       ctx.fillStyle = "rgba(15, 23, 42, 0.42)";
@@ -648,6 +870,94 @@
             ctx.lineTo(rx + rw + 6, ry - 3);
             ctx.stroke();
           }
+        }
+      }
+      ctx.restore();
+      return;
+    }
+
+    if (b.isCover) {
+      const wallH = Math.max(12, Math.round(b.h * 0.36));
+      const topH = b.h - wallH;
+      ctx.save();
+      // Drop shadow & dark pixel ink outline
+      ctx.fillStyle = "rgba(15, 23, 42, 0.36)";
+      ctx.fillRect(b.x + 4, b.y + 5, b.w, b.h);
+      ctx.fillStyle = "#181425";
+      ctx.fillRect(b.x - 3, b.y - 3, b.w + 6, b.h + 6);
+
+      if (b.style === "cover_iron") {
+        // Indestructible steel block
+        ctx.fillStyle = "#64748B";
+        ctx.fillRect(b.x, b.y, b.w, topH);
+        ctx.fillStyle = "#94A3B8";
+        ctx.fillRect(b.x + 2, b.y + 2, b.w - 4, Math.max(4, topH - 6));
+        ctx.fillStyle = "#E2E8F0";
+        ctx.fillRect(b.x + 3, b.y + 3, b.w - 6, 3);
+        ctx.fillStyle = "#334155";
+        ctx.fillRect(b.x, b.y + topH, b.w, wallH);
+        ctx.fillStyle = "#1E293B";
+        ctx.fillRect(b.x, b.y + topH, b.w, 4);
+        // Hazard stripe & 4 corner rivets
+        ctx.fillStyle = "#F59E0B";
+        for (let sx = b.x + 5; sx < b.x + b.w - 6; sx += 12) {
+          ctx.fillRect(sx, b.y + b.h - wallH + 5, 6, Math.max(4, wallH - 9));
+        }
+        ctx.fillStyle = "#0F172A";
+        for (const [rx, ry] of [[b.x + 5, b.y + 5], [b.x + b.w - 9, b.y + 5], [b.x + 5, b.y + topH - 7], [b.x + b.w - 9, b.y + topH - 7]]) {
+          ctx.fillRect(rx, ry, 4, 4);
+        }
+      } else if (b.style === "cover_crate") {
+        // Destructible wooden crate with diagonal cross plank
+        ctx.fillStyle = "#D97706";
+        ctx.fillRect(b.x, b.y, b.w, topH);
+        ctx.fillStyle = "#F59E0B";
+        ctx.fillRect(b.x + 3, b.y + 3, b.w - 6, 4);
+        ctx.strokeStyle = "#92400E";
+        ctx.lineWidth = 3;
+        ctx.strokeRect(b.x + 3, b.y + 3, b.w - 6, topH - 6);
+        ctx.beginPath();
+        ctx.moveTo(b.x + 5, b.y + 5); ctx.lineTo(b.x + b.w - 5, b.y + topH - 5);
+        ctx.moveTo(b.x + b.w - 5, b.y + 5); ctx.lineTo(b.x + 5, b.y + topH - 5);
+        ctx.stroke();
+        ctx.fillStyle = "#92400E";
+        ctx.fillRect(b.x, b.y + topH, b.w, wallH);
+        ctx.fillStyle = "#78350F";
+        ctx.fillRect(b.x, b.y + topH, b.w, 4);
+        ctx.fillStyle = "#FDE68A";
+        for (const [rx, ry] of [[b.x + 3, b.y + 3], [b.x + b.w - 6, b.y + 3], [b.x + 3, b.y + topH - 6], [b.x + b.w - 6, b.y + topH - 6]]) {
+          ctx.fillRect(rx, ry, 3, 3);
+        }
+      } else if (b.style === "cover_hedge") {
+        // Stone planter + lush trimmed bush
+        ctx.fillStyle = "#94A3B8";
+        ctx.fillRect(b.x, b.y, b.w, topH);
+        ctx.fillStyle = "#166534";
+        ctx.fillRect(b.x + 3, b.y + 3, b.w - 6, Math.max(8, topH - 5));
+        ctx.fillStyle = "#22C55E";
+        ctx.fillRect(b.x + 5, b.y + 4, b.w - 10, Math.max(5, topH - 9));
+        ctx.fillStyle = "#86EFAC";
+        for (let lx = b.x + 8; lx < b.x + b.w - 10; lx += 14) {
+          ctx.fillRect(lx, b.y + 6, 5, 4);
+        }
+        ctx.fillStyle = "#64748B";
+        ctx.fillRect(b.x, b.y + topH, b.w, wallH);
+        ctx.fillStyle = "#475569";
+        ctx.fillRect(b.x, b.y + topH, b.w, 4);
+      } else {
+        // Terracotta Brawl brick wall (cover_wall)
+        ctx.fillStyle = "#EA580C";
+        ctx.fillRect(b.x, b.y, b.w, topH);
+        ctx.fillStyle = "#FB923C";
+        ctx.fillRect(b.x + 2, b.y + 2, b.w - 4, 4);
+        ctx.fillStyle = "#C2410C";
+        ctx.fillRect(b.x + 4, b.y + 7, b.w - 8, Math.max(4, topH - 10));
+        ctx.fillStyle = "#7C2D12";
+        ctx.fillRect(b.x, b.y + topH, b.w, wallH);
+        ctx.fillStyle = "#431407";
+        ctx.fillRect(b.x, b.y + topH, b.w, 3);
+        for (let bx = b.x + 12; bx < b.x + b.w - 4; bx += 18) {
+          ctx.fillRect(bx, b.y + topH + 3, 2, Math.max(3, wallH - 4));
         }
       }
       ctx.restore();
@@ -836,16 +1146,23 @@
           ctx.fillStyle = "#4D8A4E";
           ctx.fillRect(p.x + 20, p.y + p.h - 44, p.w - 40, 26);
           if (p.playground) {
-            ctx.fillStyle = "#92400E"; ctx.fillRect(p.x + 88, p.y + 78, 144, 80);
-            ctx.fillStyle = "#D97706"; ctx.fillRect(p.x + 90, p.y + 80, 140, 76);
-            ctx.fillStyle = "#F59E0B"; ctx.fillRect(p.x + 100, p.y + 90, 120, 56);
+            ctx.fillStyle = "#92400E"; ctx.fillRect(p.x + sc(88), p.y + sc(78), sc(144), sc(80));
+            ctx.fillStyle = "#D97706"; ctx.fillRect(p.x + sc(90), p.y + sc(80), sc(140), sc(76));
+            ctx.fillStyle = "#F59E0B"; ctx.fillRect(p.x + sc(100), p.y + sc(90), sc(120), sc(56));
           }
         }
       }
     }
 
+    // 3~9. 랜드마크 지형 (기존 32000 레거시 좌표계 -> MAP_SCALE 축소 변환)
+    ctx.save();
+    ctx.scale(MAP_SCALE, MAP_SCALE);
+    const lvx = vx / MAP_SCALE, lvy = vy / MAP_SCALE, lvw = vw / MAP_SCALE, lvh = vh / MAP_SCALE;
+    const lcamX = camX / MAP_SCALE, lviewW = viewW / MAP_SCALE;
+    const LX_BOSS = 18800, LY_BOSS = 10900;
+
     // 3. 상부 창곡천 수변공원 호수 (x: 11000..26000, y: 4600..6900)
-    if (rectsOverlap(11000, 4600, 15000, 2300, vx, vy, vw, vh)) {
+    if (rectsOverlap(11000, 4600, 15000, 2300, lvx, lvy, lvw, lvh)) {
       ctx.fillStyle = "#3B6E41";
       ctx.fillRect(11000, 4600, 15000, 2300);
       ctx.fillStyle = "#0369A1";
@@ -855,7 +1172,7 @@
     }
 
     const drawBridgeDeck = (bx) => {
-      if (!rectsOverlap(bx - 430, 4940, 860, 1520, vx, vy, vw, vh)) return;
+      if (!rectsOverlap(bx - 430, 4940, 860, 1520, lvx, lvy, lvw, lvh)) return;
       // 수면 그림자 & 교각 테두리
       ctx.fillStyle = "rgba(15, 23, 42, 0.28)";
       ctx.fillRect(bx - 420, 4960, 840, 1500);
@@ -864,8 +1181,8 @@
       ctx.fillStyle = "#78350F";
       ctx.fillRect(bx - 396, 4954, 792, 1492);
       // 베벨 목재 데크 널빤지 (뷰포트 컬링)
-      const pStart = Math.max(4970, Math.floor(vy / 56) * 56);
-      const pEnd = Math.min(6420, vy + vh + 56);
+      const pStart = Math.max(4970, Math.floor(lvy / 56) * 56);
+      const pEnd = Math.min(6420, lvy + lvh + 56);
       for (let py = pStart; py < pEnd; py += 56) {
         ctx.fillStyle = "#92400E";
         ctx.fillRect(bx - 374, py, 748, 42);
@@ -892,7 +1209,7 @@
       ctx.fillRect(bx - 396, 4952, 6, 1496);
       ctx.fillRect(bx + 382, 4952, 6, 1496);
       for (let py = 4960; py <= 6400; py += 180) {
-        if (py + 28 < vy || py > vy + vh) continue;
+        if (py + 28 < lvy || py > lvy + lvh) continue;
         ctx.fillStyle = "#FBBF24";
         ctx.fillRect(bx - 402, py, 26, 22);
         ctx.fillRect(bx + 376, py, 26, 22);
@@ -903,7 +1220,7 @@
     };
 
     // 4. 위례 트랜짓몰 보행전용 거리 (x: 17700..19900, y: 3400..20400)
-    if (rectsOverlap(17700, 3400, 2200, 17000, vx, vy, vw, vh)) {
+    if (rectsOverlap(17700, 3400, 2200, 17000, lvx, lvy, lvw, lvh)) {
       ctx.fillStyle = ensureMallPattern(ctx);
       ctx.fillRect(17700, 3400, 2200, 17000);
       // 좌우 화강암 연석 테두리
@@ -921,8 +1238,8 @@
       ctx.fillStyle = ensureGrassPattern(ctx);
       ctx.fillRect(18622, 3400, 356, 17000);
       // 침목 (뷰포트 컬링)
-      const tStart = Math.max(3420, Math.floor(vy / 48) * 48);
-      const tEnd = Math.min(20380, vy + vh + 48);
+      const tStart = Math.max(3420, Math.floor(lvy / 48) * 48);
+      const tEnd = Math.min(20380, lvy + lvh + 48);
       for (let ty = tStart; ty < tEnd; ty += 48) {
         ctx.fillStyle = "#451A03";
         ctx.fillRect(18666, ty, 268, 16);
@@ -940,7 +1257,7 @@
       }
       // 정거장 승강장 & 유리 캐노피
       for (const sy of [6900, 14200, 17500]) {
-        if (!rectsOverlap(18260, sy - 20, 340, 460, vx, vy, vw, vh)) continue;
+        if (!rectsOverlap(18260, sy - 20, 340, 460, lvx, lvy, lvw, lvh)) continue;
         // 승강장 타일 및 점자블록
         ctx.fillStyle = "#334155";
         ctx.fillRect(18284, sy - 10, 210, 440);
@@ -970,7 +1287,7 @@
     }
 
     // 5. 위례 중앙광장 ('중' 보스 구역: x 17400..20200, y 9000..12400)
-    if (rectsOverlap(17400, 8950, 2800, 3450, vx, vy, vw, vh)) {
+    if (rectsOverlap(17400, 8950, 2800, 3450, lvx, lvy, lvw, lvh)) {
       ctx.fillStyle = "#94A3B8";
       ctx.fillRect(17392, 8992, 2816, 3416);
       ctx.fillStyle = ensurePlazaPattern(ctx);
@@ -1028,34 +1345,34 @@
       ctx.strokeStyle = "#0F172A"; ctx.lineWidth = 4;
       ctx.beginPath(); ctx.moveTo(19800, 10080); ctx.lineTo(19800, 10056); ctx.moveTo(19800, 10080); ctx.lineTo(19818, 10084); ctx.stroke();
 
-      // 중앙 평면 바닥분수대 (BOSS_X, BOSS_Y)
+      // 중앙 평면 바닥분수대 (LX_BOSS, LY_BOSS)
       ctx.fillStyle = "#64748B";
-      ctx.beginPath(); ctx.arc(BOSS_X, BOSS_Y, 266, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(LX_BOSS, LY_BOSS, 266, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = "#CBD5E1";
-      ctx.beginPath(); ctx.arc(BOSS_X, BOSS_Y, 260, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(LX_BOSS, LY_BOSS, 260, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = "#E2E8F0";
-      ctx.beginPath(); ctx.arc(BOSS_X, BOSS_Y, 250, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(LX_BOSS, LY_BOSS, 250, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = "#475569"; ctx.lineWidth = 4;
-      ctx.beginPath(); ctx.arc(BOSS_X, BOSS_Y, 214, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(LX_BOSS, LY_BOSS, 214, 0, Math.PI * 2); ctx.stroke();
       // 대리석 블록 이음선
       ctx.strokeStyle = "rgba(100, 116, 139, 0.45)"; ctx.lineWidth = 2;
       for (let i = 0; i < 12; i++) {
         const a = (i / 12) * Math.PI * 2;
         ctx.beginPath();
-        ctx.moveTo(BOSS_X + Math.cos(a) * 214, BOSS_Y + Math.sin(a) * 214);
-        ctx.lineTo(BOSS_X + Math.cos(a) * 260, BOSS_Y + Math.sin(a) * 260);
+        ctx.moveTo(LX_BOSS + Math.cos(a) * 214, LY_BOSS + Math.sin(a) * 214);
+        ctx.lineTo(LX_BOSS + Math.cos(a) * 260, LY_BOSS + Math.sin(a) * 260);
         ctx.stroke();
       }
       ctx.fillStyle = ensureWaterPattern(ctx);
-      ctx.beginPath(); ctx.arc(BOSS_X, BOSS_Y, 210, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(LX_BOSS, LY_BOSS, 210, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = "rgba(56, 189, 248, 0.35)";
-      ctx.beginPath(); ctx.arc(BOSS_X, BOSS_Y, 132, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(LX_BOSS, LY_BOSS, 132, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = "rgba(125, 211, 252, 0.55)";
-      ctx.beginPath(); ctx.arc(BOSS_X, BOSS_Y, 72, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(LX_BOSS, LY_BOSS, 72, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = "#E0F2FE";
       for (let i = 0; i < 8; i++) {
         const a = (i / 8) * Math.PI * 2;
-        ctx.beginPath(); ctx.arc(BOSS_X + Math.cos(a) * 165, BOSS_Y + Math.sin(a) * 165, 5, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(LX_BOSS + Math.cos(a) * 165, LY_BOSS + Math.sin(a) * 165, 5, 0, Math.PI * 2); ctx.fill();
       }
 
       // 남측 빨간 'W I R Y E' 포토존 조형물
@@ -1064,8 +1381,8 @@
       ctx.fillStyle = "#FFFFFF"; ctx.fillRect(18570, 11980, 460, 76);
       ctx.fillStyle = "#F1F5F9"; ctx.fillRect(18574, 11984, 452, 16);
       ctx.font = "900 44px sans-serif"; ctx.textAlign = "center";
-      ctx.fillStyle = "#991B1B"; ctx.fillText("W I R Y E", BOSS_X, 12039);
-      ctx.fillStyle = "#DC2626"; ctx.fillText("W I R Y E", BOSS_X, 12036);
+      ctx.fillStyle = "#991B1B"; ctx.fillText("W I R Y E", LX_BOSS, 12039);
+      ctx.fillStyle = "#DC2626"; ctx.fillText("W I R Y E", LX_BOSS, 12036);
 
       // 벤치
       drawBench(ctx, 17560, 10800, true);
@@ -1077,7 +1394,7 @@
     }
 
     // 6. 스타필드시티 야외 골프연습장 & 주차장 (x 4900..9400, y 16150..18000)
-    if (rectsOverlap(4850, 16150, 4600, 1850, vx, vy, vw, vh)) {
+    if (rectsOverlap(4850, 16150, 4600, 1850, lvx, lvy, lvw, lvh)) {
       ctx.fillStyle = "#0F172A"; ctx.fillRect(4894, 16194, 2212, 1712);
       ctx.fillStyle = "#166534"; ctx.fillRect(4900, 16200, 2200, 1700);
       ctx.fillStyle = ensureTurfPattern(ctx); ctx.fillRect(4980, 16280, 2040, 1540);
@@ -1088,7 +1405,7 @@
       ctx.fillStyle = "#1E293B"; ctx.fillRect(4900, 16280, 184, 1540);
       ctx.fillStyle = "#334155"; ctx.fillRect(4908, 16286, 168, 1528);
       for (let gy = 16320; gy < 17780; gy += 72) {
-        if (gy + 48 < vy || gy > vy + vh) continue;
+        if (gy + 48 < lvy || gy > lvy + lvh) continue;
         ctx.fillStyle = "#0F172A"; ctx.fillRect(4998, gy, 54, 44);
         ctx.fillStyle = "#15803D"; ctx.fillRect(5002, gy + 4, 46, 36);
         ctx.fillStyle = "#E2E8F0"; ctx.fillRect(5034, gy + 19, 6, 6);
@@ -1114,7 +1431,7 @@
     }
 
     // 7. 위례 휴먼링 & 위례호수공원 (x 10800..23600, y 20800..24400)
-    if (rectsOverlap(10800, 20800, 12800, 3600, vx, vy, vw, vh)) {
+    if (rectsOverlap(10800, 20800, 12800, 3600, lvx, lvy, lvw, lvh)) {
       ctx.fillStyle = "#2E5A35";
       ctx.beginPath(); ctx.roundRect(10790, 20790, 12820, 3620, 286); ctx.fill();
       ctx.fillStyle = ensureGrassPattern(ctx);
@@ -1136,8 +1453,8 @@
       ctx.fillStyle = "#451A03"; ctx.fillRect(14194, 21794, 1112, 192);
       ctx.fillStyle = "#92400E"; ctx.fillRect(14200, 21800, 1100, 180);
       ctx.fillStyle = "#B45309"; ctx.fillRect(14206, 21806, 1088, 168);
-      const dStart = Math.max(14220, Math.floor(vx / 32) * 32);
-      const dEnd = Math.min(15280, vx + vw + 32);
+      const dStart = Math.max(14220, Math.floor(lvx / 32) * 32);
+      const dEnd = Math.min(15280, lvx + lvw + 32);
       ctx.fillStyle = "#5C280B";
       for (let dx = dStart; dx < dEnd; dx += 32) ctx.fillRect(dx, 21802, 4, 176);
 
@@ -1173,7 +1490,7 @@
     }
 
     // 8. 위례솔중학교('학') 운동장 트랙, 축구장, 농구장 (x 4900..8200, y 26550..28600)
-    if (rectsOverlap(4900, 26550, 3300, 2050, vx, vy, vw, vh)) {
+    if (rectsOverlap(4900, 26550, 3300, 2050, lvx, lvy, lvw, lvh)) {
       ctx.fillStyle = "#94A3B8"; ctx.fillRect(5712, 26572, 2416, 1966);
       ctx.fillStyle = ensureSandPattern(ctx); ctx.fillRect(5720, 26580, 2400, 1950);
       // 육상 트랙
@@ -1227,48 +1544,51 @@
     }
 
     // 9. 남위례역 고가 선로 (y=800..1100)
-    if (rectsOverlap(0, 800, WORLD_W, 300, vx, vy, vw, vh)) {
-      ctx.fillStyle = "rgba(15, 23, 42, 0.25)"; ctx.fillRect(camX, 990, viewW, 24);
-      ctx.fillStyle = "#475569"; ctx.fillRect(camX, 874, viewW, 122);
-      ctx.fillStyle = "#64748B"; ctx.fillRect(camX, 882, viewW, 106);
-      ctx.fillStyle = "#334155"; ctx.fillRect(camX, 898, viewW, 74);
-      const rStart = Math.max(0, Math.floor(camX / 44) * 44);
-      const rEnd = Math.min(WORLD_W, camX + viewW + 44);
+    if (rectsOverlap(0, 800, 32000, 300, lvx, lvy, lvw, lvh)) {
+      ctx.fillStyle = "rgba(15, 23, 42, 0.25)"; ctx.fillRect(lcamX, 990, lviewW, 24);
+      ctx.fillStyle = "#475569"; ctx.fillRect(lcamX, 874, lviewW, 122);
+      ctx.fillStyle = "#64748B"; ctx.fillRect(lcamX, 882, lviewW, 106);
+      ctx.fillStyle = "#334155"; ctx.fillRect(lcamX, 898, lviewW, 74);
+      const rStart = Math.max(0, Math.floor(lcamX / 44) * 44);
+      const rEnd = Math.min(32000, lcamX + lviewW + 44);
       ctx.fillStyle = "#1E293B";
       for (let rx = rStart; rx < rEnd; rx += 44) ctx.fillRect(rx, 896, 16, 78);
-      ctx.fillStyle = "#94A3B8"; ctx.fillRect(camX, 905, viewW, 14); ctx.fillRect(camX, 955, viewW, 14);
-      ctx.fillStyle = "#F1F5F9"; ctx.fillRect(camX, 907, viewW, 5); ctx.fillRect(camX, 957, viewW, 5);
+      ctx.fillStyle = "#94A3B8"; ctx.fillRect(lcamX, 905, lviewW, 14); ctx.fillRect(lcamX, 955, lviewW, 14);
+      ctx.fillStyle = "#F1F5F9"; ctx.fillRect(lcamX, 907, lviewW, 5); ctx.fillRect(lcamX, 957, lviewW, 5);
     }
+    ctx.restore();
 
-    // 10. 뷰포트와 겹치는 도로만 렌더링
+    // 10. 뷰포트와 겹치는 도로만 렌더링 (21600 네이티브 좌표)
     for (const r of ROADS) {
       if (r.maxX >= vx && r.minX <= vx + vw && r.maxY >= vy && r.minY <= vy + vh) {
         drawRoad(ctx, r);
       }
     }
 
-    // 주요 횡단보도 & 버스정류장 & 보행육교 & 트램 차량
-    if (rectsOverlap(18400, 12550, 800, 500, vx, vy, vw, vh)) {
+    // 주요 횡단보도 & 버스정류장 & 보행육교 & 트램 차량 (MAP_SCALE 좌표 변환)
+    ctx.save();
+    ctx.scale(MAP_SCALE, MAP_SCALE);
+    if (rectsOverlap(18400, 12550, 800, 500, lvx, lvy, lvw, lvh)) {
       drawCrosswalk(ctx, 18520, 12660, 560, 48, false);
       drawCrosswalk(ctx, 18520, 12900, 560, 48, false);
     }
-    if (rectsOverlap(18400, 7650, 800, 300, vx, vy, vw, vh)) drawCrosswalk(ctx, 18540, 7700, 520, 46, false);
-    if (rectsOverlap(18400, 18050, 800, 300, vx, vy, vw, vh)) drawCrosswalk(ctx, 18540, 18100, 520, 46, false);
-    if (rectsOverlap(10200, 18000, 350, 400, vx, vy, vw, vh)) drawCrosswalk(ctx, 10260, 18080, 46, 240, true);
-    if (rectsOverlap(10200, 12600, 350, 400, vx, vy, vw, vh)) drawCrosswalk(ctx, 10260, 12680, 46, 240, true);
-    if (rectsOverlap(7000, 26300, 400, 200, vx, vy, vw, vh)) drawCrosswalk(ctx, 7040, 26360, 240, 44, false);
+    if (rectsOverlap(18400, 7650, 800, 300, lvx, lvy, lvw, lvh)) drawCrosswalk(ctx, 18540, 7700, 520, 46, false);
+    if (rectsOverlap(18400, 18050, 800, 300, lvx, lvy, lvw, lvh)) drawCrosswalk(ctx, 18540, 18100, 520, 46, false);
+    if (rectsOverlap(10200, 18000, 350, 400, lvx, lvy, lvw, lvh)) drawCrosswalk(ctx, 10260, 18080, 46, 240, true);
+    if (rectsOverlap(10200, 12600, 350, 400, lvx, lvy, lvw, lvh)) drawCrosswalk(ctx, 10260, 12680, 46, 240, true);
+    if (rectsOverlap(7000, 26300, 400, 200, lvx, lvy, lvw, lvh)) drawCrosswalk(ctx, 7040, 26360, 240, 44, false);
 
     for (const [bx, by] of [[10640, 15800], [14800, 12620], [26380, 14200]]) {
-      if (rectsOverlap(bx - 60, by - 40, 120, 80, vx, vy, vw, vh)) drawBusShelter(ctx, bx, by);
+      if (rectsOverlap(bx - 60, by - 40, 120, 80, lvx, lvy, lvw, lvh)) drawBusShelter(ctx, bx, by);
     }
 
     // 휴먼링 보행육교 (도로 위를 건너는 목재/석재 육교, 통행 가능)
-    if (rectsOverlap(9800, 21700, 1300, 260, vx, vy, vw, vh)) {
+    if (rectsOverlap(9800, 21700, 1300, 260, lvx, lvy, lvw, lvh)) {
       ctx.fillStyle = "#D6C5A3"; ctx.fillRect(9800, 21730, 1280, 190);
       ctx.fillStyle = "#9A3412"; ctx.fillRect(9800, 21790, 1280, 65);
       ctx.strokeStyle = "#78350F"; ctx.lineWidth = 4; ctx.strokeRect(9800, 21730, 1280, 190);
     }
-    if (rectsOverlap(23400, 22100, 2800, 260, vx, vy, vw, vh)) {
+    if (rectsOverlap(23400, 22100, 2800, 260, lvx, lvy, lvw, lvh)) {
       ctx.fillStyle = "#D6C5A3"; ctx.fillRect(23400, 22130, 2800, 190);
       ctx.fillStyle = "#9A3412"; ctx.fillRect(23400, 22190, 2800, 65);
       ctx.strokeStyle = "#78350F"; ctx.lineWidth = 4; ctx.strokeRect(23400, 22130, 2800, 190);
@@ -1276,8 +1596,9 @@
 
     // 트램 차량 도트
     for (const ty of [3800, 16800]) {
-      if (rectsOverlap(BOSS_X - 40, ty - 80, 80, 160, vx, vy, vw, vh)) drawTramCar(ctx, BOSS_X, ty);
+      if (rectsOverlap(LX_BOSS - 40, ty - 80, 80, 160, lvx, lvy, lvw, lvh)) drawTramCar(ctx, LX_BOSS, ty);
     }
+    ctx.restore();
 
     // 11. 공간 해시 내 건물 렌더링
     for (let cy = cy0; cy <= cy1; cy++) {
@@ -1367,7 +1688,9 @@
     }
 
     // Sleek compact building HP bar (only shown while damaged)
-    const bw = Math.max(76, Math.min(126, Math.round(b.w * 0.45)));
+    const bw = b.isCover
+      ? Math.max(36, Math.min(76, Math.round(b.w * 0.85)))
+      : Math.max(76, Math.min(126, Math.round(b.w * 0.45)));
     const bx = Math.round(b.x + b.w / 2 - bw / 2);
     const by = Math.round(b.y - 14);
     ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
@@ -1387,43 +1710,43 @@
         }
       }
     }
-    if (rectsOverlap(BOSS_X - 240, BOSS_Y - 240, 480, 480, vx, vy, vw, vh)) {
-      const fPulse = ((tick || 0) * 2.2) % 180;
+    if (rectsOverlap(BOSS_X - 180, BOSS_Y - 180, 360, 360, vx, vy, vw, vh)) {
+      const fPulse = ((tick || 0) * 1.6) % 120;
       ctx.strokeStyle = "rgba(224, 242, 254, 0.55)";
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(BOSS_X, BOSS_Y, 28 + fPulse, 0, Math.PI * 2);
+      ctx.arc(BOSS_X, BOSS_Y, 20 + fPulse, 0, Math.PI * 2);
       ctx.stroke();
     }
-    if ((!opts || !opts.hideSafeZone) && rectsOverlap(SPAWN_X - 440, SPAWN_Y - 440, 880, 880, vx, vy, vw, vh)) {
+    if ((!opts || !opts.hideSafeZone) && rectsOverlap(SPAWN_X - 350, SPAWN_Y - 350, 700, 700, vx, vy, vw, vh)) {
       ctx.save();
       ctx.strokeStyle = "#38BDF8";
       ctx.lineWidth = 5;
-      ctx.setLineDash([16, 10]);
+      ctx.setLineDash([14, 9]);
       ctx.beginPath();
-      ctx.arc(SPAWN_X, SPAWN_Y, 400, 0, Math.PI * 2);
+      ctx.arc(SPAWN_X, SPAWN_Y, 310, 0, Math.PI * 2);
       ctx.stroke();
       ctx.setLineDash([]);
       ctx.restore();
     }
-    if (rectsOverlap(BOSS_X - 320, BOSS_Y - 320, 640, 640, vx, vy, vw, vh)) {
+    if (rectsOverlap(BOSS_X - 230, BOSS_Y - 230, 460, 460, vx, vy, vw, vh)) {
       ctx.save();
       ctx.strokeStyle = "#FACC15";
       ctx.lineWidth = 4;
       ctx.beginPath();
-      ctx.arc(BOSS_X, BOSS_Y, 270, 0, Math.PI * 2);
+      ctx.arc(BOSS_X, BOSS_Y, 195, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
     // 3개 핵심 랜드마크 라벨 (타일 경계 절단 방지 + 네이티브 선명도)
-    if (rectsOverlap(6250 - 60, 26650, 1300, 120, vx, vy, vw, vh)) {
-      drawLandmarkLabel(ctx, 6840, 26668, "위례솔중학교", "#38BDF8", "#F8FAFC");
+    if (rectsOverlap(sc(6250) - 60, sc(26650), sc(1300), 120, vx, vy, vw, vh)) {
+      drawLandmarkLabel(ctx, sc(6840), sc(26668), "위례솔중학교", "#38BDF8", "#F8FAFC");
     }
-    if (rectsOverlap(7650 - 60, 16260, 1570, 120, vx, vy, vw, vh)) {
-      drawLandmarkLabel(ctx, 8375, 16278, "스타필드시티", "#F59E0B", "#F8FAFC");
+    if (rectsOverlap(sc(7650) - 60, sc(16260), sc(1570), 120, vx, vy, vw, vh)) {
+      drawLandmarkLabel(ctx, sc(8375), sc(16278), "스타필드시티", "#F59E0B", "#F8FAFC");
     }
-    if (rectsOverlap(BOSS_X - 200, 9000, 400, 80, vx, vy, vw, vh)) {
-      drawLandmarkLabel(ctx, BOSS_X, 9020, "위례 중앙광장", "#FACC15", "#FDE047");
+    if (rectsOverlap(BOSS_X - 200, sc(9000), 400, 80, vx, vy, vw, vh)) {
+      drawLandmarkLabel(ctx, BOSS_X, sc(9020), "위례 중앙광장", "#FACC15", "#FDE047");
     }
   }
 
@@ -1610,9 +1933,23 @@
     return res.length > maxHits ? res.slice(0, maxHits) : res;
   }
 
+  function raycastFirstSolid(x, y, dx, dy, maxLen, halfWidth = 4) {
+    const hits = queryBuildingsAlongRay(x, y, dx, dy, maxLen, halfWidth, 1);
+    return hits.length > 0 ? hits[0] : null;
+  }
+
+  function hasLineOfSight(x1, y1, x2, y2, pad = 2) {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const dist = Math.hypot(dx, dy);
+    if (dist <= 18) return true;
+    const hit = raycastFirstSolid(x1, y1, dx / dist, dy / dist, dist - 10, pad);
+    return !hit;
+  }
+
   function damageBuilding(id, dmg) {
     const b = getBuildingById(id);
-    if (!b || b.destroyed) return null;
+    if (!b || b.destroyed || b.indestructible) return null;
     const prevHp = b.hp;
     const amount = Math.max(1, Math.round(Number(dmg) || 0));
     b.hp = Math.max(0, b.hp - amount);
@@ -1712,22 +2049,24 @@
   }
 
   function isSafeZone(wx, wy) {
-    return Math.hypot(wx - SPAWN_X, wy - SPAWN_Y) <= 420;
+    return Math.hypot(wx - SPAWN_X, wy - SPAWN_Y) <= 320;
   }
 
   function getZoneName(wx, wy) {
-    if (Math.hypot(wx - SPAWN_X, wy - SPAWN_Y) <= 950) return "위례솔중학교 (안전 거점)";
-    if (wx >= 17400 && wx <= 20200 && wy >= 8950 && wy <= 12450) return "위례 중앙광장 (보스 구역)";
-    if (wx >= 17700 && wx <= 19900 && wy >= 12900 && wy <= 20400) return "위례 트랜짓몰";
-    if (wx >= 11000 && wx <= 26000 && wy >= 4600 && wy <= 6900) return "창곡천 수변공원";
-    if (Math.hypot(wx - 8375, wy - 16850) <= 1300) return "스타필드시티";
-    if (wx >= 10800 && wx <= 23600 && wy >= 20800 && wy <= 24400) return "위례 휴먼링 · 호수공원";
-    if (wx < 4400) return "위례동로 서부";
-    if (wx > 26400) return "위례서로 동부";
-    if (wy < 7800) return "위례 북부";
-    if (wy < 12800) return "위례순환로";
-    if (wy < 18200) return "위례중앙로 · 위례대로";
-    if (wy < 24800) return "위례광장로";
+    if (Math.hypot(wx - SPAWN_X, wy - SPAWN_Y) <= 680) return "위례솔중학교 (안전 거점)";
+    const lx = wx / MAP_SCALE;
+    const ly = wy / MAP_SCALE;
+    if (lx >= 17400 && lx <= 20200 && ly >= 8950 && ly <= 12450) return "위례 중앙광장 (보스 구역)";
+    if (lx >= 17700 && lx <= 19900 && ly >= 12900 && ly <= 20400) return "위례 트랜짓몰";
+    if (lx >= 11000 && lx <= 26000 && ly >= 4600 && ly <= 6900) return "창곡천 수변공원";
+    if (Math.hypot(lx - 8375, ly - 16850) <= 1300) return "스타필드시티";
+    if (lx >= 10800 && lx <= 23600 && ly >= 20800 && ly <= 24400) return "위례 휴먼링 · 호수공원";
+    if (lx < 4400) return "위례동로 서부";
+    if (lx > 26400) return "위례서로 동부";
+    if (ly < 7800) return "위례 북부";
+    if (ly < 12800) return "위례순환로";
+    if (ly < 18200) return "위례중앙로 · 위례대로";
+    if (ly < 24800) return "위례광장로";
     return "위례북로 · 위례솔중 인근";
   }
 
@@ -1738,6 +2077,7 @@
     mc.width = S; mc.height = S;
     const c = mc.getContext("2d");
     const sx = S / WORLD_W, sy = S / WORLD_H;
+    const lsx = S / 32000, lsy = S / 32000;
 
     c.fillStyle = "#3E6642";
     c.fillRect(0, 0, S, S);
@@ -1748,19 +2088,19 @@
 
     // 수변공원 · 휴먼링 · 중앙광장 · 트랜짓몰 · 학교
     c.fillStyle = "#0EA5E9";
-    c.fillRect(11600 * sx, 5050 * sy, 13800 * sx, 1300 * sy);
+    c.fillRect(11600 * lsx, 5050 * lsy, 13800 * lsx, 1300 * lsy);
     c.fillStyle = "#2E5B34";
-    c.fillRect(10800 * sx, 20800 * sy, 12800 * sx, 3600 * sy);
+    c.fillRect(10800 * lsx, 20800 * lsy, 12800 * lsx, 3600 * lsy);
     c.fillStyle = "#0EA5E9";
-    c.fillRect(13600 * sx, 22100 * sy, 2400 * sx, 1000 * sy);
+    c.fillRect(13600 * lsx, 22100 * lsy, 2400 * lsx, 1000 * lsy);
     c.fillStyle = "#D6CFC2";
-    c.fillRect(17700 * sx, 3400 * sy, 2200 * sx, 17000 * sy);
+    c.fillRect(17700 * lsx, 3400 * lsy, 2200 * lsx, 17000 * lsy);
     c.fillStyle = "#E5DFD3";
-    c.fillRect(17400 * sx, 9000 * sy, 2800 * sx, 3400 * sy);
+    c.fillRect(17400 * lsx, 9000 * lsy, 2800 * lsx, 3400 * lsy);
     c.fillStyle = "#B85C4B";
-    c.fillRect(5720 * sx, 26580 * sy, 2400 * sx, 1950 * sy);
+    c.fillRect(5720 * lsx, 26580 * lsy, 2400 * lsx, 1950 * lsy);
     c.fillStyle = "#22C55E";
-    c.fillRect(4900 * sx, 16200 * sy, 2200 * sx, 1700 * sy);
+    c.fillRect(4900 * lsx, 16200 * lsy, 2200 * lsx, 1700 * lsy);
 
     // 도로
     c.strokeStyle = "#334155";
@@ -1772,10 +2112,10 @@
       c.stroke();
     }
 
-    // 건물 실루엣 (파괴된 건물은 폐허 색상으로 표시)
+    // 건물 & 엄폐물 실루엣
     for (const b of BUILDINGS) {
-      c.fillStyle = b.destroyed ? "#64748B" : "#475569";
-      c.fillRect(b.x * sx, b.y * sy, Math.max(1.5, b.w * sx), Math.max(1.5, b.h * sy));
+      c.fillStyle = b.destroyed ? "#64748B" : b.indestructible ? "#94A3B8" : b.isCover ? "#9A3412" : "#475569";
+      c.fillRect(b.x * sx, b.y * sy, Math.max(1.2, b.w * sx), Math.max(1.2, b.h * sy));
     }
 
     miniCanvasCache = mc;
@@ -1797,7 +2137,7 @@
     mctx.lineWidth = 1.2;
     mctx.beginPath(); mctx.arc(SPAWN_X * sx, SPAWN_Y * sy, 4.5, 0, Math.PI * 2); mctx.fill(); mctx.stroke();
 
-    const sfx = 8375 * sx, sfy = 16850 * sy, sfd = 3.2;
+    const sfx = sc(8375) * sx, sfy = sc(16850) * sy, sfd = 3.2;
     mctx.fillStyle = "#FB923C";
     mctx.strokeStyle = "#0F172A";
     mctx.lineWidth = 1.1;
@@ -1840,8 +2180,8 @@
 
   function findSpawnNear(cx, cy, minDist, maxDist, rad) {
     const r = rad || 22;
-    const lo = minDist || 550;
-    const hi = maxDist || 1650;
+    const lo = minDist || 420;
+    const hi = maxDist || 1250;
     for (let i = 0; i < 24; i++) {
       const ang = Math.random() * Math.PI * 2;
       const dist = lo + Math.random() * (hi - lo);
@@ -1856,18 +2196,18 @@
 
   function getMonsterSpawnPoints() {
     const pts = [];
-    for (let y = 1400; y <= WORLD_H - 1400; y += 2600) {
-      for (let x = 1400; x <= WORLD_W - 1400; x += 2600) {
-        if (Math.hypot(x - SPAWN_X, y - SPAWN_Y) < 1100) continue;
+    for (let y = 1000; y <= WORLD_H - 1000; y += 1800) {
+      for (let x = 1000; x <= WORLD_W - 1000; x += 1800) {
+        if (Math.hypot(x - SPAWN_X, y - SPAWN_Y) < 800) continue;
         if (!isSolid(x, y, 28)) pts.push({ x, y });
       }
     }
     // 트랜짓몰 & 휴먼링 & 주요 간선도로 거점 추가
-    for (let y = 3800; y <= 20000; y += 1600) {
+    for (let y = 2600; y <= 13500; y += 1100) {
       if (!isSolid(BOSS_X, y, 28)) pts.push({ x: BOSS_X, y });
     }
-    for (let x = 11600; x <= 23000; x += 1800) {
-      if (!isSolid(x, 22600, 28)) pts.push({ x, y: 22600 });
+    for (let x = 7800; x <= 15500; x += 1250) {
+      if (!isSolid(x, sc(22600), 28)) pts.push({ x, y: sc(22600) });
     }
     return pts;
   }
@@ -1877,11 +2217,12 @@
   }
 
   global.WIRYE_MAP = {
-    WORLD_W, WORLD_H, SPAWN_X, SPAWN_Y, BOSS_X, BOSS_Y,
+    MAP_SCALE, WORLD_W, WORLD_H, SPAWN_X, SPAWN_Y, BOSS_X, BOSS_Y,
     BUILDINGS, damagedBuildings,
     initMapCanvas, drawViewport, isSolid, isSafeZone, getZoneName,
     drawMinimap, drawMinimapRegion, findSpawnNear, getMonsterSpawnPoints,
     getBuildingById, queryBuildingsInCircle, queryBuildingsAlongRay,
+    raycastFirstSolid, hasLineOfSight,
     damageBuilding, setBuildingState, restoreBuilding, resetAllBuildings,
     pushOutOfBuilding, tickDamagedBuildings
   };

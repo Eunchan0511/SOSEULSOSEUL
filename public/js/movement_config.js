@@ -16,6 +16,7 @@
       berserkMult: 1.38,        // 김하진 광폭화 배율 (궁 지속/속도 강화)
       trailMult: 1.24,          // 서연우 궁극기(분신 & 장애물) 배율
       slowMult: 0.70,           // PvP 둔화 디버프 배율 (30% 둔화)
+      rbcCarryMult: 1.15,       // 이혜나 적혈구 포획 이동 배율
       dashSpeed: 11.2,          // 장기준 회피(기본스킬) 초기 속도
       dashDecay: 0.86,          // 장기준 회피 감쇠 계수
       dashDuration: 15,         // 장기준 회피 지속 프레임 (0.25s)
@@ -98,6 +99,7 @@
     if (player.berserkTimer > 0) speed *= cfg.berserkMult;
     if (player.trailTimer > 0) speed *= cfg.trailMult;
     if (player.slowTimer > 0) speed *= cfg.slowMult;
+    if (player.rbcCarryTimer > 0) speed *= cfg.rbcCarryMult;
     return speed;
   }
 

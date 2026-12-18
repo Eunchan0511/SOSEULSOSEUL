@@ -314,13 +314,13 @@
   }
 
   function drawNightVignette(ctx, W, H, screenPx, screenPy, isHunter, awakened) {
-    const outerR = isHunter ? 500 : awakened ? 540 : 420;
+    const outerR = isHunter ? 520 : awakened ? 460 : 370;
     const innerR = Math.round(outerR * 0.36);
     ctx.save();
     const grad = ctx.createRadialGradient(screenPx, screenPy, innerR, screenPx, screenPy, outerR);
     grad.addColorStop(0, "rgba(5, 3, 20, 0)");
-    grad.addColorStop(0.62, "rgba(5, 3, 20, 0.42)");
-    grad.addColorStop(1, "rgba(5, 3, 20, 0.88)");
+    grad.addColorStop(0.62, "rgba(5, 3, 20, 0.48)");
+    grad.addColorStop(1, "rgba(5, 3, 20, 0.94)");
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, W, H);
     ctx.restore();
@@ -415,6 +415,13 @@
     // Monsters
     for (const m of monsters) {
       if (m.kind === "mana_stone") continue;
+      if (
+        matchState.modeId === "night_festival" &&
+        pl.team === "survivor" &&
+        (m.team === "hunter" || m.modeTag === "solo_hunter" || m.modeTag === "solo_mask_add")
+      ) {
+        continue;
+      }
       const mp = toMini(m.x, m.y);
       if (m.kind === "boss" || m.modeTag === "solo_hunter") {
         mctx.fillStyle = "#FACC15";
@@ -431,6 +438,9 @@
     // Remote Players (color + shape encoding)
     for (const rp of remotePlayers.values()) {
       if (rp.dead) continue;
+      if (matchState.modeId === "night_festival" && pl.team === "survivor" && rp.team === "hunter") {
+        continue;
+      }
       if (
         matchState.modeId === "night_festival" &&
         pl.team === "hunter" &&
@@ -469,6 +479,16 @@
     if (camInfo && Array.isArray(camInfo.effects)) {
       for (const e of camInfo.effects) {
         if (!e || e.type !== "clone" || e.life <= 0) continue;
+        if (matchState.modeId === "night_festival" && pl.team === "survivor" && e.fromTeam === "hunter") continue;
+        if (
+          matchState.modeId === "night_festival" &&
+          pl.team === "hunter" &&
+          e.fromTeam === "survivor" &&
+          !matchState.pulseActive &&
+          Math.hypot(e.x - pl.x, e.y - pl.y) > 560
+        ) {
+          continue;
+        }
         const cPos = toMini(e.x, e.y);
         const cTeam = e.fromTeam || null;
         const st = GM ? GM.getTeamStyle(cTeam) : null;

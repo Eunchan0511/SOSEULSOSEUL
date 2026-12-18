@@ -10,7 +10,8 @@
 
   const CHAR_IDS = [
     "choi_yul", "kim_hyunseung", "kim_gyua", "kim_eunchan", "seo_yeonwoo",
-    "kwon_dokyung", "jang_kijun", "kim_junhyuk", "shin_dongbin", "kim_hajin"
+    "kwon_dokyung", "jang_kijun", "kim_junhyuk", "shin_dongbin", "kim_hajin",
+    "lee_hyena", "jeong_siwoo", "jeon_hyunjun"
   ];
   const MONSTER_KEYS = ["slime", "wolf", "golem", "boss"];
   const ALL_KEYS = CHAR_IDS.concat(["giraffe"]).concat(MONSTER_KEYS);
@@ -211,7 +212,7 @@
     ctx.restore();
   }
 
-  function drawAttackMotionOverlay(ctx, id, cx, cy, scale, ang, p, combo, isUlt, isGiraffe, isBerserk) {
+  function drawAttackMotionOverlay(ctx, id, cx, cy, scale, ang, p, combo, isUlt, isGiraffe, isBerserk, bombCoreGlow) {
     ctx.save();
     ctx.translate(cx, cy);
     ctx.rotate(ang);
@@ -421,6 +422,59 @@
         break;
       }
 
+      case "lee_hyena": {
+        if (p < 0.24) {
+          drawWindupGlint(ctx, 18, -2, "#FB7185", p / 0.24);
+        } else if (p < 0.78) {
+          const u = Math.sin(Math.min(1, (p - 0.24) / 0.54) * Math.PI);
+          ctx.save();
+          ctx.globalCompositeOperation = "lighter";
+          ctx.globalAlpha = u * 0.85;
+          ctx.strokeStyle = "#F43F5E";
+          ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          ctx.arc(20, -2, 10 * mult, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.fillStyle = "#FFE4E6";
+          ctx.beginPath();
+          ctx.arc(20 + Math.cos(p * 14) * 6, -2 + Math.sin(p * 14) * 6, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+        break;
+      }
+
+      case "jeong_siwoo": {
+        // Basic attack disabled; dramatic core ignition overlay when channeling self-destruct
+        if (bombCoreGlow > 0) {
+          const u = Math.min(1, bombCoreGlow);
+          ctx.save();
+          ctx.globalCompositeOperation = "lighter";
+          ctx.globalAlpha = 0.75 * u;
+          const rg = ctx.createRadialGradient(0, -4, 2, 0, -4, 24 * mult);
+          rg.addColorStop(0, "#FEF08A");
+          rg.addColorStop(0.5, "#F97316");
+          rg.addColorStop(1, "rgba(239,68,68,0)");
+          ctx.fillStyle = rg;
+          ctx.beginPath();
+          ctx.arc(0, -4, 24 * mult, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+        break;
+      }
+
+      case "jeon_hyunjun": {
+        if (p < 0.20) {
+          drawWindupGlint(ctx, 16, 4, "#38BDF8", p / 0.20);
+        } else if (p < 0.76) {
+          const u = Math.min(1, (p - 0.20) / 0.44);
+          const fade = p > 0.56 ? 1 - (p - 0.56) / 0.20 : 1;
+          drawTaperedSlashSmear(ctx, 10, 2, 32 * mult, dir * 1.15, dir * (1.15 - 2.35 * u), 8.5, "#0284C7", "#E0F2FE", fade * 0.95);
+        }
+        break;
+      }
+
       default: {
         // Choi Yul kinetic prism star burst forward
         const u = Math.sin(p * Math.PI);
@@ -508,7 +562,10 @@
       }
 
       if (opts.demoCycle && atkP >= 0.24 && atkP < 0.68) {
-        drawAttackMotionOverlay(ctx, opts.atkCharId || id, ax, ay - fitH * 0.36 + hopY, box / 80, 0, atkP, Math.floor(tick / 192) % 2, false, false, false);
+        const previewGlow = (opts.atkCharId || id) === "jeong_siwoo"
+          ? Math.sin(Math.min(1, (atkP - 0.24) / 0.44) * Math.PI) * 0.85
+          : 0;
+        drawAttackMotionOverlay(ctx, opts.atkCharId || id, ax, ay - fitH * 0.36 + hopY, box / 80, 0, atkP, Math.floor(tick / 192) % 2, false, false, false, previewGlow);
       }
       return;
     }
@@ -646,7 +703,7 @@
     if (isAttacking && p >= 0.24 && p < 0.68) {
       drawAttackMotionOverlay(
         ctx, motionId, ax, ay - dh * 0.36, scale * 0.82,
-        atkAng, p, opts.atkCombo || 0, !!opts.atkIsUlt, isGiraffe, isBerserk
+        atkAng, p, opts.atkCombo || 0, !!opts.atkIsUlt, isGiraffe, isBerserk, opts.bombCoreGlow || 0
       );
     }
     if (isAttacking && id === "choi_yul" && motionId !== "choi_yul" && p < 0.45) {
