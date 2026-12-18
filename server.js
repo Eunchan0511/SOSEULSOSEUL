@@ -212,7 +212,7 @@ function getDamagedBuildingsSnapshot() {
 
 function spawnNormalMonsterAt(mx, my) {
   const roll = Math.random();
-  const idx = my < 15000 ? (roll < 0.35 ? 1 : 2) : roll < 0.5 ? 0 : 1;
+  const idx = my < 10125 ? (roll < 0.35 ? 1 : 2) : roll < 0.5 ? 0 : 1;
   const t = MONSTER_TYPES[idx];
   const id = "m" + nextMonsterId++;
   monsters.set(id, {
@@ -254,7 +254,7 @@ function ensureMonsters() {
         const dSq = dx * dx + dy * dy;
         if (dSq < nearestSq) nearestSq = dSq;
       }
-      if (nearestSq > 2900 * 2900) {
+      if (nearestSq > 2400 * 2400) {
         monsters.delete(id);
         if (monsters.size <= 16) break;
       }
@@ -271,7 +271,7 @@ function ensureMonsters() {
         const dSq = dx * dx + dy * dy;
         if (dSq < nearestSq) nearestSq = dSq;
       }
-      if (nearestSq > 2400 * 2400) {
+      if (nearestSq > 2000 * 2000) {
         monsters.delete(id);
         if (monsters.size <= multiCap) break;
       }
@@ -301,11 +301,11 @@ function ensureMonsters() {
     let nearCount = 0;
     for (const m of monsters.values()) {
       if (m.kind === "boss") continue;
-      if (Math.hypot(m.x - p.x, m.y - p.y) <= 2100) nearCount++;
+      if (Math.hypot(m.x - p.x, m.y - p.y) <= 1750) nearCount++;
     }
     let playerTries = 0;
     while (nearCount < nearTarget && monsters.size < 28 && playerTries++ < 24) {
-      const pt = WIRYE_MAP.findSpawnNear(p.x, p.y, 750, 1950, 22);
+      const pt = WIRYE_MAP.findSpawnNear(p.x, p.y, 600, 1500, 22);
       if (!pt || isTooCloseToMonster(pt.x, pt.y, 340)) continue;
       spawnNormalMonsterAt(pt.x, pt.y);
       nearCount++;
@@ -773,7 +773,7 @@ server.on("upgrade", (req, socket) => {
           if (client.player.rbcControlledUntil > Date.now()) return;
           const bid = Number(msg.bid);
           const b = WIRYE_MAP.getBuildingById(bid);
-          if (!b || b.destroyed) return;
+          if (!b || b.destroyed || b.indestructible) return;
           const dmg = Math.max(1, Math.min(900, Number(msg.dmg) || 0));
           const res = WIRYE_MAP.damageBuilding(bid, dmg);
           if (!res) return;

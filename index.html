@@ -1506,22 +1506,22 @@
                 newlyCollapsed ? b.w : 44,
                 newlyCollapsed ? b.h : 44,
                 b.roof, b.wall,
-                newlyCollapsed ? 28 : 7,
+                newlyCollapsed ? (b.isCover ? 14 : 28) : 7,
                 msg.kx || 0, msg.ky || 0,
                 newlyCollapsed
               );
             }
             if (newlyCollapsed) {
               VFX_ENGINE.spawnKillExplosion(game.particles, b.x + b.w / 2, b.y + b.h / 2, b.roof || "#94A3B8", false);
-              game.effects.push(VFX_ENGINE.makeCracksEffect(b.x + b.w / 2, b.y + b.h / 2, Math.min(180, Math.max(85, b.w * 0.4)), "#F59E0B", 44));
+              game.effects.push(VFX_ENGINE.makeCracksEffect(b.x + b.w / 2, b.y + b.h / 2, Math.min(180, Math.max(b.isCover ? 52 : 85, b.w * 0.4)), "#F59E0B", b.isCover ? 26 : 44));
               const d = Math.hypot(game.player.x - (b.x + b.w / 2), game.player.y - (b.y + b.h / 2));
-              if (d < 900) VFX_ENGINE.addShake(game.vfx, Math.max(5, 16 * (1 - d / 950)));
+              if (d < 900) VFX_ENGINE.addShake(game.vfx, Math.max(4, (b.isCover ? 8 : 16) * (1 - d / 950)));
               forceMinimap = true;
               if (msg.by === myServerId) {
                 accountProfile.buildingsDestroyed = (accountProfile.buildingsDestroyed || 0) + 1;
-                if (matchState.phase === "open_world") grantPlayerXp(35);
+                if (matchState.phase === "open_world") grantPlayerXp(b.isCover ? 15 : 35);
                 else saveAccountProfile(getKillAccountKey(), true);
-                addFloatText(b.x + b.w / 2, b.y + 18, "건물 파괴!", "#FDE047", true);
+                addFloatText(b.x + b.w / 2, b.y + 18, b.isCover ? "엄폐물 파괴!" : "건물 파괴!", "#FDE047", true);
               }
             } else {
               VFX_ENGINE.spawnHitSparks(game.particles, hx, hy, "#FBBF24", 6, 4.2);
@@ -2596,7 +2596,7 @@
     ];
 
     function pushLocalMonster(mx, my) {
-      const idx = my < 15000 ? (Math.random() < 0.35 ? 1 : 2) : (Math.random() < 0.5 ? 0 : 1);
+      const idx = my < 10125 ? (Math.random() < 0.35 ? 1 : 2) : (Math.random() < 0.5 ? 0 : 1);
       const t = MONSTER_TYPES[idx];
       game.monsters.push({
         id: "lm_" + Math.random().toString(36).slice(2, 7),
@@ -2710,12 +2710,16 @@
 
     function damageBuildingHit(b, dmg, hx, hy, kx = 0, ky = 0) {
       if (!b || b.destroyed || isMatchInputFrozen()) return;
+      const bx = Number.isFinite(hx) ? hx : (b.x + b.w / 2);
+      const by = Number.isFinite(hy) ? hy : (b.y + b.h / 2);
+      if (b.indestructible) {
+        VFX_ENGINE.spawnHitSparks(game.particles, bx, by, "#CBD5E1", 5, 3.8);
+        return;
+      }
       const pl = game.player;
       const lvlBonus = Math.min(0.50, (pl.lvl - 1) * 0.07);
       const mult = (1 + lvlBonus + (pl.berserkTimer > 0 ? 0.25 : 0)) * getModeDmgMult(pl);
       const finalDmg = Math.max(1, Math.min(900, Math.round((Number(dmg) || 0) * mult)));
-      const bx = Number.isFinite(hx) ? hx : (b.x + b.w / 2);
-      const by = Number.isFinite(hy) ? hy : (b.y + b.h / 2);
 
       if (onlineMode && netTransport === "ws") {
         VFX_ENGINE.spawnHitSparks(game.particles, bx, by, "#FBBF24", 4, 3.8);
@@ -2733,7 +2737,7 @@
           res.newlyDestroyed ? b.w : 44,
           res.newlyDestroyed ? b.h : 44,
           b.roof, b.wall,
-          res.newlyDestroyed ? 28 : 7,
+          res.newlyDestroyed ? (b.isCover ? 14 : 28) : 7,
           kx, ky,
           res.newlyDestroyed
         );
@@ -2741,13 +2745,13 @@
       if (res.newlyDestroyed) {
         b.respawnAt = game.tick + 3600;
         VFX_ENGINE.spawnKillExplosion(game.particles, b.x + b.w / 2, b.y + b.h / 2, b.roof || "#94A3B8", false);
-        game.effects.push(VFX_ENGINE.makeCracksEffect(b.x + b.w / 2, b.y + b.h / 2, Math.min(180, Math.max(85, b.w * 0.4)), "#F59E0B", 44));
-        VFX_ENGINE.addShake(game.vfx, 14);
+        game.effects.push(VFX_ENGINE.makeCracksEffect(b.x + b.w / 2, b.y + b.h / 2, Math.min(180, Math.max(b.isCover ? 52 : 85, b.w * 0.4)), "#F59E0B", b.isCover ? 26 : 44));
+        VFX_ENGINE.addShake(game.vfx, b.isCover ? 7 : 14);
         forceMinimap = true;
         accountProfile.buildingsDestroyed = (accountProfile.buildingsDestroyed || 0) + 1;
-        if (matchState.phase === "open_world") grantPlayerXp(35);
+        if (matchState.phase === "open_world") grantPlayerXp(b.isCover ? 15 : 35);
         else saveAccountProfile(getKillAccountKey(), true);
-        addFloatText(b.x + b.w / 2, b.y + 18, "건물 파괴!", "#FDE047", true);
+        addFloatText(b.x + b.w / 2, b.y + 18, b.isCover ? "엄폐물 파괴!" : "건물 파괴!", "#FDE047", true);
       } else {
         VFX_ENGINE.spawnHitSparks(game.particles, bx, by, "#FBBF24", 6, 4.2);
       }
@@ -2874,8 +2878,10 @@
       }
       if (!isUlt) {
         if (char.id === "kim_hyunseung") {
-          game.effects.push({ type: "beam", style: "solar_lance", x, y, ang, len: 270, w: 14, color: "#FB923C", core: "#FEF08A", life: 16, maxLife: 16 });
-          VFX_ENGINE.spawnBeamParticles(game.particles, x, y, ang, 270, 14, "#FB923C", "#FEF08A", 10);
+          const rWall = window.WIRYE_MAP && WIRYE_MAP.raycastFirstSolid ? WIRYE_MAP.raycastFirstSolid(x, y, dx, dy, 270, 6) : null;
+          const rLen = rWall ? Math.max(18, rWall.dist) : 270;
+          game.effects.push({ type: "beam", style: "solar_lance", x, y, ang, len: rLen, w: 14, color: "#FB923C", core: "#FEF08A", life: 16, maxLife: 16 });
+          VFX_ENGINE.spawnBeamParticles(game.particles, x, y, ang, rLen, 14, "#FB923C", "#FEF08A", 10);
         } else if (char.id === "kim_gyua") {
           game.effects.push({ type: "bow_arc", x, y, ang, r: 24, life: 14, maxLife: 14 });
           const ax = !WIRYE_MAP.isSolid(x + dx * 14, y + dy * 14, 4) ? x + dx * 14 : x;
@@ -2887,8 +2893,13 @@
           });
           VFX_ENGINE.spawnHitSparks(game.particles, ax, ay, "#34D399", 6, 4.2);
         } else if (char.id === "kwon_dokyung") {
-          for (let i = 1; i <= 6; i++) game.effects.push({ type: "spike", x: x + dx * i * 35, y: y + dy * i * 35, delay: i * 2, life: 24, maxLife: 24, color: "#A3E635" });
-          VFX_ENGINE.spawnBeamParticles(game.particles, x, y, ang, 220, 18, "#A3E635", "#ECFCCB", 9);
+          const kWall = window.WIRYE_MAP && WIRYE_MAP.raycastFirstSolid ? WIRYE_MAP.raycastFirstSolid(x, y, dx, dy, 220, 8) : null;
+          const kLen = kWall ? Math.max(24, kWall.dist) : 220;
+          for (let i = 1; i <= 6; i++) {
+            if (i * 35 > kLen + 10) break;
+            game.effects.push({ type: "spike", x: x + dx * i * 35, y: y + dy * i * 35, delay: i * 2, life: 24, maxLife: 24, color: "#A3E635" });
+          }
+          VFX_ENGINE.spawnBeamParticles(game.particles, x, y, ang, kLen, 18, "#A3E635", "#ECFCCB", 9);
         } else if (char.id === "jang_kijun") {
           const rp = fromId ? remotePlayers.get(fromId) : null;
           if (rp && rp.giraffe) {
@@ -3035,54 +3046,123 @@
       }
     }
 
-    function findAutoAimTarget(char, isUlt) {
+    function getBaseAimVector(isUlt, opts = {}) {
+      const pl = game.player;
+      const spec = (pl && pl.char) ? (isUlt ? pl.char.ult : pl.char.basic) : null;
+      const rangeRef = (spec && spec.rangePx) || 180;
+      let dx = 0, dy = 0, mag = 0.75, hasManual = false;
+      if (opts.source === "touch" && typeof opts.dx === "number" && (opts.mag || 0) >= 0.16) {
+        dx = opts.dx;
+        dy = opts.dy;
+        mag = Math.min(1, Math.max(0.25, opts.mag));
+        hasManual = true;
+      } else if (inputMode === "pc" && game.mouse && game.mouse.inside && opts.source !== "key") {
+        const { camX, camY, zoom } = getCamera();
+        const wx = camX + game.mouse.x / zoom;
+        const wy = camY + game.mouse.y / zoom;
+        const rx = wx - pl.x, ry = wy - pl.y;
+        const dist = Math.hypot(rx, ry);
+        if (dist >= 1e-3) {
+          dx = rx / dist;
+          dy = ry / dist;
+          mag = Math.min(1, Math.max(0.25, dist / rangeRef));
+          hasManual = true;
+        }
+      }
+      if (dx === 0 && dy === 0) {
+        const { mx, my } = getMoveInputVector();
+        const mlen = Math.hypot(mx, my);
+        if (mlen > 0.1) {
+          dx = mx / mlen;
+          dy = my / mlen;
+        } else {
+          const map = { right: [1, 0], left: [-1, 0], down: [0, 1], up: [0, -1] };
+          [dx, dy] = (pl && map[pl.dir]) || [1, 0];
+        }
+      }
+      return { dx, dy, mag, hasManual };
+    }
+
+    function findAutoAimTarget(char, isUlt, opts = {}) {
       const pl = game.player;
       if (!pl || pl.dead) return null;
       const spec = char ? (isUlt ? char.ult : char.basic) : pl.char.basic;
-      const maxRange = (isUlt && char && char.id === "kim_hyunseung")
-        ? 2000
-        : Math.max(540, ((spec && spec.rangePx) || 240) + 220);
+      const maxRange = (isUlt && char && (char.id === "kim_hyunseung" || char.id === "jeon_hyunjun"))
+        ? 680
+        : Math.min(460, Math.max(260, ((spec && spec.rangePx) || 220) + 70));
+
+      const base = (typeof opts.baseDx === "number" && typeof opts.baseDy === "number")
+        ? { dx: opts.baseDx, dy: opts.baseDy }
+        : getBaseAimVector(isUlt, opts);
+      const baseAng = Math.atan2(base.dy, base.dx);
+      const MAX_CONE_RAD = 0.49; // ~28 deg forward cone
 
       let best = null;
       let bestKind = "monster";
-      let bestD = maxRange;
+      let bestDist = maxRange;
+      let bestAngDiff = 0;
+      let bestScore = Infinity;
+
+      const consider = (cand, kind, tx, ty) => {
+        const d = Math.hypot(tx - pl.x, ty - pl.y);
+        if (d > maxRange) return;
+        let angDiff = Math.atan2(ty - pl.y, tx - pl.x) - baseAng;
+        while (angDiff > Math.PI) angDiff -= Math.PI * 2;
+        while (angDiff < -Math.PI) angDiff += Math.PI * 2;
+        if (Math.abs(angDiff) > MAX_CONE_RAD) return;
+        if (window.WIRYE_MAP && WIRYE_MAP.hasLineOfSight && !WIRYE_MAP.hasLineOfSight(pl.x, pl.y, tx, ty, 3)) return;
+        const score = Math.abs(angDiff) * 260 + d;
+        if (score < bestScore) {
+          bestScore = score;
+          best = cand;
+          bestKind = kind;
+          bestDist = d;
+          bestAngDiff = angDiff;
+        }
+      };
 
       for (const m of game.monsters) {
         if (!canDamageMonster(m)) continue;
-        const d = Math.hypot(m.x - pl.x, m.y - pl.y);
-        if (d < bestD) { bestD = d; best = m; bestKind = "monster"; }
+        consider(m, "monster", m.x, m.y);
       }
       for (const rp of remotePlayers.values()) {
         if (!canDamageRemotePlayer(rp)) continue;
-        const d = Math.hypot(rp.x - pl.x, rp.y - pl.y);
-        if (d < bestD) { bestD = d; best = rp; bestKind = "player"; }
+        consider(rp, "player", rp.x, rp.y);
       }
       for (const c of game.effects) {
         if (c.type === "clone" && c.owner === "remote" && !c.isAlly && c.life > 0) {
-          const d = Math.hypot(c.x - pl.x, c.y - pl.y);
-          if (d < bestD) { bestD = d; best = c; bestKind = "clone"; }
+          consider(c, "clone", c.x, c.y);
         }
       }
       if (!best) return null;
-      const dist = Math.hypot(best.x - pl.x, best.y - pl.y) || 1;
+      const dist = bestDist || 1;
+      const ASSIST_PULL = 0.32;
+      const MAX_ASSIST_RAD = 0.175; // ~10 deg max nudge
+      const appliedDelta = Math.max(-MAX_ASSIST_RAD, Math.min(MAX_ASSIST_RAD, bestAngDiff * ASSIST_PULL));
+      const assistedAng = baseAng + appliedDelta;
       return {
         target: best,
         kind: bestKind,
         x: best.x,
         y: best.y,
         dist,
-        dx: (best.x - pl.x) / dist,
-        dy: (best.y - pl.y) / dist
+        targetDx: (best.x - pl.x) / dist,
+        targetDy: (best.y - pl.y) / dist,
+        dx: Math.cos(assistedAng),
+        dy: Math.sin(assistedAng),
+        baseDx: base.dx,
+        baseDy: base.dy,
+        angDiff: bestAngDiff,
+        appliedDelta
       };
     }
 
     function nearestTargetDir() {
       const pl = game.player;
-      const locked = findAutoAimTarget(pl ? pl.char : null, false);
-      if (locked) return { dx: locked.dx, dy: locked.dy };
-      const map = { right: [1, 0], left: [-1, 0], down: [0, 1], up: [0, -1] };
-      const [dx, dy] = map[pl.dir] || [1, 0];
-      return { dx, dy };
+      const base = getBaseAimVector(false, { source: "key" });
+      const assisted = findAutoAimTarget(pl ? pl.char : null, false, { baseDx: base.dx, baseDy: base.dy });
+      if (assisted) return { dx: assisted.dx, dy: assisted.dy };
+      return { dx: base.dx, dy: base.dy };
     }
 
     function getMoveInputVector() {
@@ -3206,11 +3286,17 @@
       const d = v => Math.round(v * dmgScale);
 
       const hitLine = (len, w, dmg, opts = {}) => {
+        let effLen = len;
+        let wallHit = null;
+        if (!opts.pierceWalls && window.WIRYE_MAP && WIRYE_MAP.raycastFirstSolid) {
+          wallHit = WIRYE_MAP.raycastFirstSolid(pl.x, pl.y, dx, dy, len, Math.min(8, w * 0.4));
+          if (wallHit) effLen = Math.max(16, wallHit.dist);
+        }
         [...game.monsters].forEach(m => {
           const rx = m.x - pl.x, ry = m.y - pl.y;
           const proj = rx * dx + ry * dy;
           const perp = Math.abs(-rx * dy + ry * dx);
-          if (proj >= -10 && proj <= len + m.r && perp <= w + m.r) {
+          if (proj >= -10 && proj <= effLen + m.r && perp <= w + m.r) {
             const k = opts.knock || 0;
             damageMonster(m, dmg, k ? { ...opts, kx: dx * k, ky: dy * k } : opts);
           }
@@ -3219,7 +3305,7 @@
           const rx = rp.x - pl.x, ry = rp.y - pl.y;
           const proj = rx * dx + ry * dy;
           const perp = Math.abs(-rx * dy + ry * dx);
-          if (proj >= -10 && proj <= len + 18 && perp <= w + 18) {
+          if (proj >= -10 && proj <= effLen + 18 && perp <= w + 18) {
             const k = opts.knock || 0;
             damageRemotePlayer(rp, dmg, k ? { ...opts, kx: dx * k, ky: dy * k } : opts);
           }
@@ -3229,10 +3315,21 @@
             const rx = c.x - pl.x, ry = c.y - pl.y;
             const proj = rx * dx + ry * dy;
             const perp = Math.abs(-rx * dy + ry * dx);
-            if (proj >= -10 && proj <= len + 18 && perp <= w + 18) damageRemoteClone(c, dmg);
+            if (proj >= -10 && proj <= effLen + 18 && perp <= w + 18) damageRemoteClone(c, dmg);
           }
         }
-        damageBuildingsAlongRay(pl.x, pl.y, dx, dy, len, w, Math.round(dmg * (opts.bldMult || 0.9)), Math.max(8, opts.knock || 10));
+        if (opts.pierceWalls) {
+          damageBuildingsAlongRay(pl.x, pl.y, dx, dy, len, w, Math.round(dmg * (opts.bldMult || 0.9)), Math.max(8, opts.knock || 10));
+        } else if (wallHit) {
+          const force = Math.max(8, opts.knock || 10);
+          if (game.physics && window.PHYSICS_ENGINE) {
+            PHYSICS_ENGINE.applyImpulseRay(game.physics, pl.x, pl.y, dx, dy, effLen + 10, w + 12, force, dmg * 0.55, game.particles);
+          }
+          damageBuildingHit(wallHit.b, Math.round(dmg * (opts.bldMult || 0.9)), wallHit.hx, wallHit.hy, dx * force * 0.6, dy * force * 0.6);
+        } else {
+          damageBuildingsAlongRay(pl.x, pl.y, dx, dy, len, w, Math.round(dmg * (opts.bldMult || 0.9)), Math.max(8, opts.knock || 10));
+        }
+        return effLen;
       };
       const hitCone = (rad, spread, dmg, opts = {}) => {
         const check = (tx, ty, tr, fn) => {
@@ -3242,6 +3339,7 @@
             while (diff > Math.PI) diff -= Math.PI * 2;
             while (diff < -Math.PI) diff += Math.PI * 2;
             if (Math.abs(diff) <= spread) {
+              if (window.WIRYE_MAP && WIRYE_MAP.hasLineOfSight && !WIRYE_MAP.hasLineOfSight(pl.x, pl.y, tx, ty, 3)) return;
               const k = opts.knock || 0;
               fn({ ...opts, kx: (rx / (dist || 1)) * k, ky: (ry / (dist || 1)) * k });
             }
@@ -3263,12 +3361,17 @@
 
       if (!isUlt) {
         switch (char.id) {
-          case "kim_hyunseung":
-            game.effects.push({ type: "beam", style: "solar_lance", x: pl.x, y: pl.y, ang, len: 270, w: 14, color: "#FB923C", core: "#FEF08A", life: 16, maxLife: 16 });
+          case "kim_hyunseung": {
+            const hWall = window.WIRYE_MAP && WIRYE_MAP.raycastFirstSolid
+              ? WIRYE_MAP.raycastFirstSolid(pl.x, pl.y, dx, dy, 270, 6)
+              : null;
+            const beamLenVis = hWall ? Math.max(18, hWall.dist) : 270;
+            game.effects.push({ type: "beam", style: "solar_lance", x: pl.x, y: pl.y, ang, len: beamLenVis, w: 14, color: "#FB923C", core: "#FEF08A", life: 16, maxLife: 16 });
             VFX_ENGINE.addShake(game.vfx, 4.2, -dx, -dy);
-            VFX_ENGINE.spawnBeamParticles(game.particles, pl.x, pl.y, ang, 270, 14, "#FB923C", "#FEF08A", 14);
+            VFX_ENGINE.spawnBeamParticles(game.particles, pl.x, pl.y, ang, beamLenVis, 14, "#FB923C", "#FEF08A", 14);
             hitLine(270, 16, d(92));
             break;
+          }
           case "kim_gyua": {
             game.effects.push({ type: "bow_arc", x: pl.x, y: pl.y, ang, r: 24, life: 14, maxLife: 14 });
             const ax = !WIRYE_MAP.isSolid(pl.x + dx * 14, pl.y + dy * 14, 4) ? pl.x + dx * 14 : pl.x;
@@ -3300,12 +3403,20 @@
             VFX_ENGINE.spawnSlashSparks(game.particles, pl.x, pl.y, ang, 130, 1.0, "#818CF8", 12);
             hitCone(130, 1.0, d(74));
             break;
-          case "kwon_dokyung":
-            for (let i = 1; i <= 6; i++) game.effects.push({ type: "spike", x: pl.x + dx * i * 36, y: pl.y + dy * i * 36, delay: i * 2, life: 24, maxLife: 24, color: "#A3E635" });
+          case "kwon_dokyung": {
+            const kWall = window.WIRYE_MAP && WIRYE_MAP.raycastFirstSolid
+              ? WIRYE_MAP.raycastFirstSolid(pl.x, pl.y, dx, dy, 230, 8)
+              : null;
+            const kLen = kWall ? Math.max(24, kWall.dist) : 230;
+            for (let i = 1; i <= 6; i++) {
+              if (i * 36 > kLen + 10) break;
+              game.effects.push({ type: "spike", x: pl.x + dx * i * 36, y: pl.y + dy * i * 36, delay: i * 2, life: 24, maxLife: 24, color: "#A3E635" });
+            }
             VFX_ENGINE.addShake(game.vfx, 3.4, -dx, -dy);
-            VFX_ENGINE.spawnBeamParticles(game.particles, pl.x, pl.y, ang, 230, 18, "#A3E635", "#ECFCCB", 12);
+            VFX_ENGINE.spawnBeamParticles(game.particles, pl.x, pl.y, ang, kLen, 18, "#A3E635", "#ECFCCB", 12);
             hitLine(230, 19, d(80), { slow: 66 });
             break;
+          }
           case "jang_kijun":
             if (pl.giraffeTimer > 0) {
               game.effects.push({ type: "cone", style: "giraffe_stomp", x: pl.x, y: pl.y, ang, r: 135, spread: 1.15, color: "#FACC15", life: 15, maxLife: 15 });
@@ -3342,12 +3453,16 @@
               for (const m of game.monsters) {
                 if (!canDamageMonster(m) || m.stationary || m.kind === "boss") continue;
                 const dist = Math.hypot(m.x - pl.x, m.y - pl.y);
-                if (dist <= bestD) { bestD = dist; picked = m; pickedKind = "monster"; }
+                if (dist <= bestD && (!WIRYE_MAP.hasLineOfSight || WIRYE_MAP.hasLineOfSight(pl.x, pl.y, m.x, m.y, 3))) {
+                  bestD = dist; picked = m; pickedKind = "monster";
+                }
               }
               for (const rp of remotePlayers.values()) {
                 if (!canDamageRemotePlayer(rp)) continue;
                 const dist = Math.hypot(rp.x - pl.x, rp.y - pl.y);
-                if (dist <= bestD) { bestD = dist; picked = rp; pickedKind = "player"; }
+                if (dist <= bestD && (!WIRYE_MAP.hasLineOfSight || WIRYE_MAP.hasLineOfSight(pl.x, pl.y, rp.x, rp.y, 3))) {
+                  bestD = dist; picked = rp; pickedKind = "player";
+                }
               }
               if (picked) {
                 pl.rbcCapture = {
@@ -3441,7 +3556,7 @@
               const ex = pl.x + dx * (110 + k * 140), ey = pl.y + dy * (110 + k * 140);
               game.effects.push(VFX_ENGINE.makeLightningEffect(pl.x, pl.y, ex, ey, "#FEF08A", 14));
             }
-            hitLine(beamLen, 34, d(265), { via: "global_beam", knock: 16, bldMult: 1.45 });
+            hitLine(beamLen, 34, d(265), { via: "global_beam", knock: 16, bldMult: 1.45, pierceWalls: true });
             break;
           }
           case "kim_gyua":
@@ -3690,35 +3805,16 @@
 
       const spec = isUlt ? pl.char.ult : pl.char.basic;
       if (!isUlt && (!spec || spec.disabled)) return false;
-      let dx = 0, dy = 0, mag = 0.75;
-      const locked = findAutoAimTarget(pl.char, isUlt);
-      if (locked) {
-        dx = locked.dx;
-        dy = locked.dy;
-        mag = Math.min(1, Math.max(0.25, locked.dist / (spec.rangePx || 180)));
-      } else if (opts.source === "touch" && typeof opts.dx === "number" && (opts.mag || 0) >= 0.16) {
-        dx = opts.dx;
-        dy = opts.dy;
-        mag = Math.min(1, Math.max(0.25, opts.mag));
-      } else if (inputMode === "pc" && game.mouse.inside && opts.source !== "key") {
-        const { camX, camY, zoom } = getCamera();
-        const wx = camX + game.mouse.x / zoom;
-        const wy = camY + game.mouse.y / zoom;
-        const rx = wx - pl.x, ry = wy - pl.y;
-        const dist = Math.hypot(rx, ry);
-        if (dist >= 1e-3) {
-          dx = rx / dist; dy = ry / dist;
-          mag = Math.min(1, Math.max(0.25, dist / (spec.rangePx || 180)));
-        }
-      }
-      if (dx === 0 && dy === 0) {
-        const { mx, my } = getMoveInputVector();
-        const mlen = Math.hypot(mx, my);
-        if (mlen > 0.1) {
-          dx = mx / mlen; dy = my / mlen;
-        } else {
-          const map = { right: [1, 0], left: [-1, 0], down: [0, 1], up: [0, -1] };
-          [dx, dy] = map[pl.dir] || [1, 0];
+      const base = getBaseAimVector(isUlt, opts);
+      let dx = base.dx;
+      let dy = base.dy;
+      let mag = base.mag;
+      const assisted = findAutoAimTarget(pl.char, isUlt, { ...opts, baseDx: dx, baseDy: dy });
+      if (assisted) {
+        dx = assisted.dx;
+        dy = assisted.dy;
+        if (!base.hasManual) {
+          mag = Math.min(1, Math.max(0.25, assisted.dist / (spec.rangePx || 180)));
         }
       }
 
@@ -4973,18 +5069,22 @@
           if (!e.hitIds) e.hitIds = new Set();
 
           let hitSolidWall = false;
-          if (!e.visualOnly && window.WIRYE_MAP && WIRYE_MAP.queryBuildingsInCircle) {
+          if (window.WIRYE_MAP && WIRYE_MAP.queryBuildingsInCircle) {
             const bHits = WIRYE_MAP.queryBuildingsInCircle(e.x, e.y, (e.r || 36) * 0.72);
             for (const b of bHits) {
-              const bk = `b_${b.id}`;
-              if (!e.hitIds.has(bk)) {
-                e.hitIds.add(bk);
-                damageBuildingHit(b, Math.round((e.dmg || 260) * 0.9), e.x, e.y, e.dx * 12, e.dy * 12);
+              if (b.indestructible) hitSolidWall = true;
+              if (!e.visualOnly) {
+                const bk = `b_${b.id}`;
+                if (!e.hitIds.has(bk)) {
+                  e.hitIds.add(bk);
+                  damageBuildingHit(b, Math.round((e.dmg || 260) * 0.9), e.x, e.y, e.dx * 12, e.dy * 12);
+                }
               }
             }
           }
-          if (WIRYE_MAP.isSolid(e.x, e.y, 10)) {
-            const hasDestruct = window.WIRYE_MAP && WIRYE_MAP.queryBuildingsInCircle && WIRYE_MAP.queryBuildingsInCircle(e.x, e.y, 16).length > 0;
+          if (!hitSolidWall && WIRYE_MAP.isSolid(e.x, e.y, 10)) {
+            const hasDestruct = window.WIRYE_MAP && WIRYE_MAP.queryBuildingsInCircle &&
+              WIRYE_MAP.queryBuildingsInCircle(e.x, e.y, 16).some(b => !b.indestructible);
             if (!hasDestruct) hitSolidWall = true;
           }
           if (hitSolidWall) {
@@ -5270,18 +5370,18 @@
         drawDropItem(d, game.tick);
       }
 
-      // 3b. Auto-aim target lock indicator
+      // 3b. Subtle forward aim-assist corner hint
       const autoAimTarget = !pl.dead ? findAutoAimTarget(pl.char, false) : null;
       if (autoAimTarget) {
         const r = autoAimTarget.kind === "monster" ? Math.max(18, autoAimTarget.target.r + 6) : 24;
-        const pulse = 2 * Math.sin(game.tick * 0.22);
+        const pulse = 1.5 * Math.sin(game.tick * 0.2);
         const rx = Math.round(autoAimTarget.x);
         const ry = Math.round(autoAimTarget.y - 6);
         const br = r + pulse;
-        const arm = 6;
+        const arm = 5;
         ctx.save();
-        ctx.strokeStyle = "rgba(56, 189, 248, 0.85)";
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = "rgba(56, 189, 248, 0.42)";
+        ctx.lineWidth = 1.5;
         ctx.beginPath();
         ctx.moveTo(rx - br, ry - br + arm); ctx.lineTo(rx - br, ry - br); ctx.lineTo(rx - br + arm, ry - br);
         ctx.moveTo(rx + br - arm, ry - br); ctx.lineTo(rx + br, ry - br); ctx.lineTo(rx + br, ry - br + arm);
@@ -5766,7 +5866,7 @@
     function getSelectedSpawnPoint() {
       if (selectedSpawn === "plaza") {
         const px = WIRYE_MAP.BOSS_X;
-        const py = WIRYE_MAP.BOSS_Y + 420;
+        const py = WIRYE_MAP.BOSS_Y + 290;
         return { x: px, y: py, label: "위례 중앙광장", icon: "⛲" };
       }
       return { x: WIRYE_MAP.SPAWN_X, y: WIRYE_MAP.SPAWN_Y, label: "위례솔중학교", icon: "🏫" };
@@ -6099,6 +6199,7 @@
       getActiveVote: () => activeVote,
       getServerVersion: () => serverVersion,
       isPaused: () => externalPaused,
+      getBaseAimVector,
       findAutoAimTarget,
       tryFireAttack,
       triggerUniversalDash,
