@@ -2203,7 +2203,6 @@
         if (!isSolid(x, y, 24)) pts.push({ x, y });
       }
     }
-    // 트랜짓몰 & 휴먼링 & 주요 간선도로 거점 추가 (축소 맵 기준)
     for (let y = 1150; y <= 6050; y += 500) {
       if (!isSolid(BOSS_X, y, 24)) pts.push({ x: BOSS_X, y });
     }
@@ -2215,14 +2214,17 @@
 
 
   // =============================================================================
-  // INTERACTIVE PROPS & BUILDING INTERACTIONS (붕괴 외 건물·사물 상호작용)
+  // INTERACTIVE GIMMICKS (1, 2, 3, 4 ONLY)
+  // 1) 쇼핑카트·공유 킥보드 탑승 & 미사일 사출
+  // 2) 길가 사물 집어 던지기 (소화전 물대포 · 벤치 · 쓰레기통 · 나무상자)
+  // 3) 위례선 트램 강제 호출
+  // 4) 하수구 맨홀 잠입 & 뚜껑 날리며 기습 튀어나오기
   // =============================================================================
   const INTERACT_PROPS = [];
   function addInteractProp(id, kind, x, y, label, icon, color, cdMs, extra) {
-    // Ensure prop is not buried inside a solid building
     let px = Math.round(x), py = Math.round(y);
     if (isSolid(px, py, 16)) {
-      const dirs = [[0,42],[42,0],[0,-42],[-42,0],[42,42],[-42,-42],[42,-42],[-42,42],[0,84],[84,0]];
+      const dirs = [[0,42],[42,0],[0,-42],[-42,0],[42,42],[-42,-42],[42,-42],[-42,42],[0,84],[84,0],[-84,0],[0,-84]];
       for (const [dx, dy] of dirs) {
         if (!isSolid(px + dx, py + dy, 16)) { px += dx; py += dy; break; }
       }
@@ -2232,58 +2234,36 @@
     }, extra || {}));
   }
 
-  // 주요 거점 인터랙티브 사물 배치
-  // 1) 자판기 (HP 회복 + 이속 증가)
-  addInteractProp("prop_vend_school", "vending", SPAWN_X + 115, SPAWN_Y - 55, "자판기 (HP+260·이속↑)", "🥤", "#38BDF8", 12000);
-  addInteractProp("prop_vend_plaza", "vending", BOSS_X - 180, BOSS_Y + 140, "자판기 (HP+260·이속↑)", "🥤", "#38BDF8", 12000);
-  addInteractProp("prop_vend_starfield", "vending", sc(8375) + 170, sc(16850) + 120, "자판기 (HP+260·이속↑)", "🥤", "#38BDF8", 12000);
-  addInteractProp("prop_vend_transit", "vending", BOSS_X + 150, sc(16500), "자판기 (HP+260·이속↑)", "🥤", "#38BDF8", 12000);
+  // 1) 쇼핑카트 & 공유 킥보드
+  addInteractProp("cart_school", "cart", SPAWN_X + 115, SPAWN_Y - 55, "공유 킥보드 탑승 (돌진·미사일 사출)", "🛴", "#38BDF8", 12000, { vehicleName: "공유 킥보드", vehicleIcon: "🛴" });
+  addInteractProp("cart_starfield", "cart", sc(8375) + 170, sc(16850) + 110, "스타필드 쇼핑카트 탑승 (볼링 돌진!)", "🛒", "#F59E0B", 12000, { vehicleName: "쇼핑카트", vehicleIcon: "🛒" });
+  addInteractProp("cart_plaza", "cart", BOSS_X - 180, BOSS_Y + 150, "공유 킥보드 탑승 (돌진·미사일 사출)", "🛴", "#38BDF8", 12000, { vehicleName: "공유 킥보드", vehicleIcon: "🛴" });
+  addInteractProp("cart_transit", "cart", BOSS_X + 145, sc(16400), "스타필드 쇼핑카트 탑승 (볼링 돌진!)", "🛒", "#F59E0B", 12000, { vehicleName: "쇼핑카트", vehicleIcon: "🛒" });
 
-  // 2) 바닥분수 / 식수대 (HP 50% 회복 + 디버프 정화)
-  addInteractProp("prop_fountain_plaza", "fountain", BOSS_X, BOSS_Y + 110, "바닥분수 정화 (HP+50%)", "⛲", "#22D3EE", 14000);
-  addInteractProp("prop_fountain_lake", "fountain", sc(14800), sc(22600) - 210, "호수 식수대 (HP+50%)", "⛲", "#22D3EE", 14000);
-  addInteractProp("prop_fountain_school", "fountain", SPAWN_X - 105, SPAWN_Y + 75, "학교 식수대 (HP+50%)", "⛲", "#22D3EE", 14000);
+  // 2) 길가 사물 집어 던지기 (소화전: 6초 고압 물대포 / 벤치 / 쓰레기통)
+  addInteractProp("throw_hydrant_school", "throwable", SPAWN_X - 95, SPAWN_Y + 60, "소화전 뽑아 들기 (던지면 물대포!)", "🚒", "#EF4444", 10000, { throwType: "hydrant", throwIcon: "🧯", throwName: "소화전" });
+  addInteractProp("throw_hydrant_plaza", "throwable", BOSS_X + 165, BOSS_Y - 95, "소화전 뽑아 들기 (던지면 물대포!)", "🚒", "#EF4444", 10000, { throwType: "hydrant", throwIcon: "🧯", throwName: "소화전" });
+  addInteractProp("throw_hydrant_starfield", "throwable", sc(8375) - 150, sc(16850) - 120, "소화전 뽑아 들기 (던지면 물대포!)", "🚒", "#EF4444", 10000, { throwType: "hydrant", throwIcon: "🧯", throwName: "소화전" });
+  addInteractProp("throw_bench_school", "throwable", SPAWN_X + 70, SPAWN_Y + 95, "공원 벤치 번쩍 들기 (투척 기절)", "🪑", "#D97706", 8000, { throwType: "bench", throwIcon: "🪑", throwName: "벤치" });
+  addInteractProp("throw_trash_transit", "throwable", BOSS_X - 135, sc(15200), "철제 쓰레기통 들기 (투척 넉백)", "🗑️", "#94A3B8", 8000, { throwType: "trash", throwIcon: "🗑️", throwName: "쓰레기통" });
+  addInteractProp("throw_bench_lake", "throwable", sc(14800) + 120, sc(22600) - 190, "호수 벤치 번쩍 들기 (투척 기절)", "🪑", "#D97706", 8000, { throwType: "bench", throwIcon: "🪑", throwName: "벤치" });
 
-  // 3) 마력 점프패드 (바라보는 방향으로 초고속 도약)
-  addInteractProp("prop_jump_school", "jumppad", SPAWN_X + 160, SPAWN_Y - 160, "마력 점프패드 (초고속 도약)", "🌀", "#A855F7", 4000);
-  addInteractProp("prop_jump_transit_n", "jumppad", BOSS_X - 130, sc(13600), "마력 점프패드 (초고속 도약)", "🌀", "#A855F7", 4000);
-  addInteractProp("prop_jump_transit_s", "jumppad", BOSS_X + 130, sc(19600), "마력 점프패드 (초고속 도약)", "🌀", "#A855F7", 4000);
-  addInteractProp("prop_jump_starfield", "jumppad", sc(8375) + 210, sc(16850) - 140, "마력 점프패드 (초고속 도약)", "🌀", "#A855F7", 4000);
+  // 3) 위례선 트램 강제 호출
+  addInteractProp("tram_ctrl_plaza", "tram_ctrl", BOSS_X - 95, BOSS_Y + 195, "위례선 트램 강제 호출! (선로 쓸어버림)", "🚋", "#22D3EE", 18000, { railX: BOSS_X, startY: sc(21500), endY: sc(7500), dir: -1 });
+  addInteractProp("tram_ctrl_transit", "tram_ctrl", BOSS_X + 95, sc(18200), "위례선 트램 강제 호출! (선로 쓸어버림)", "🚋", "#22D3EE", 18000, { railX: BOSS_X, startY: sc(7500), endY: sc(21500), dir: 1 });
 
-  // 4) 위례 순환버스 정류장 (주요 거점 빠른 이동)
-  addInteractProp("prop_bus_school", "busstop", SPAWN_X - 140, SPAWN_Y - 120, "순환버스 → 중앙광장", "🚌", "#FACC15", 10000, { destX: BOSS_X - 160, destY: BOSS_Y + 210, destName: "위례 중앙광장" });
-  addInteractProp("prop_bus_plaza", "busstop", BOSS_X + 210, BOSS_Y + 190, "순환버스 → 스타필드시티", "🚌", "#FACC15", 10000, { destX: sc(8375) + 190, destY: sc(16850) + 160, destName: "스타필드시티" });
-  addInteractProp("prop_bus_starfield", "busstop", sc(8375) - 180, sc(16850) + 180, "순환버스 → 위례솔중학교", "🚌", "#FACC15", 10000, { destX: SPAWN_X, destY: SPAWN_Y, destName: "위례솔중학교" });
-
-  // 5) 마력 폭약통 (상호작용 시 폭발 → 주변 몹 260 광역 피해 + 넉백)
-  addInteractProp("prop_barrel_plaza_w", "barrel", BOSS_X - 240, BOSS_Y - 120, "마력 폭약통 폭파 (주변 260 피해)", "🛢️", "#F97316", 25000);
-  addInteractProp("prop_barrel_plaza_e", "barrel", BOSS_X + 240, BOSS_Y - 120, "마력 폭약통 폭파 (주변 260 피해)", "🛢️", "#F97316", 25000);
-  addInteractProp("prop_barrel_transit", "barrel", BOSS_X, sc(15800), "마력 폭약통 폭파 (주변 260 피해)", "🛢️", "#F97316", 25000);
-  addInteractProp("prop_barrel_starfield", "barrel", sc(8375) + 80, sc(16850) - 220, "마력 폭약통 폭파 (주변 260 피해)", "🛢️", "#F97316", 25000);
-  addInteractProp("prop_barrel_lake", "barrel", sc(14800) + 220, sc(22600) + 180, "마력 폭약통 폭파 (주변 260 피해)", "🛢️", "#F97316", 25000);
+  // 4) 하수구 맨홀 잠입 & 기습 튀어나오기
+  addInteractProp("manhole_school", "manhole", SPAWN_X - 130, SPAWN_Y - 105, "하수구 맨홀 잠입 → 중앙광장 기습!", "🕳️", "#A855F7", 9000, { destId: "manhole_plaza", destName: "위례 중앙광장" });
+  addInteractProp("manhole_plaza", "manhole", BOSS_X + 195, BOSS_Y + 170, "하수구 맨홀 잠입 → 스타필드 기습!", "🕳️", "#A855F7", 9000, { destId: "manhole_starfield", destName: "스타필드시티" });
+  addInteractProp("manhole_starfield", "manhole", sc(8375) + 185, sc(16850) - 140, "하수구 맨홀 잠입 → 호수공원 기습!", "🕳️", "#A855F7", 9000, { destId: "manhole_lake", destName: "휴먼링 호수공원" });
+  addInteractProp("manhole_lake", "manhole", sc(14800) - 160, sc(22600) + 170, "하수구 맨홀 잠입 → 위례솔중 기습!", "🕳️", "#A855F7", 9000, { destId: "manhole_school", destName: "위례솔중학교" });
 
   function getBuildingInteraction(b) {
     if (!b || b.destroyed) return null;
-    switch (b.style) {
-      case "school":
-        return { action: "school_heal", icon: "🏫", label: "양호실 응급처치 (HP+45%)", color: "#4ADE80", cdMs: 12000 };
-      case "starfield":
-        return { action: "starfield_buff", icon: "🛍️", label: "스타필드 보급 (공격·이속↑)", color: "#F59E0B", cdMs: 18000 };
-      case "station":
-        return { action: "station_warp", icon: "🚇", label: "급행 워프 (중앙광장 이동)", color: "#38BDF8", cdMs: 10000 };
-      case "terrace_left":
-      case "terrace_right":
-        return { action: "cafe_drink", icon: "☕", label: "카페·편의점 드링크 (HP+220·이속↑)", color: "#FB923C", cdMs: 12000 };
-      case "cover_crate":
-        return { action: "crate_loot", icon: "📦", label: "보급 상자 수색 (랜덤 버프/회복)", color: "#FBBF24", cdMs: 15000 };
-      case "cover_hedge":
-        return { action: "hedge_hide", icon: "🌿", label: "수풀 은신 (4초 은신·이속↑)", color: "#22C55E", cdMs: 10000 };
-      case "cover_wall":
-      case "cover_iron":
-        return { action: "cover_vault", icon: "⚡", label: "엄폐 반동 (대쉬 쿨 초기화)", color: "#60A5FA", cdMs: 8000 };
-      default:
-        return { action: "apt_supply", icon: "🚪", label: "단지 보급함 (HP+160·어그로 해제)", color: "#94A3B8", cdMs: 15000 };
+    if (b.style === "cover_crate") {
+      return { action: "pickup_crate", icon: "📦", label: "나무상자 뽑아 들기 (F로 투척!)", color: "#FBBF24", cdMs: 7000 };
     }
+    return null;
   }
 
   function getPropById(id) {
@@ -2299,59 +2279,40 @@
   }
 
   function queryNearestInteractable(wx, wy, maxDist) {
-    const limit = maxDist || 96;
+    const limit = maxDist || 100;
     let best = null;
     let bestDist = limit;
     const now = Date.now();
 
-    // 1) Interactive props first (higher priority)
     for (let i = 0; i < INTERACT_PROPS.length; i++) {
       const p = INTERACT_PROPS[i];
       const d = Math.hypot(wx - p.x, wy - p.y);
       if (d < bestDist) {
         bestDist = d;
         best = {
-          targetKind: "prop",
-          targetId: p.id,
-          action: p.kind,
-          x: p.x,
-          y: p.y,
-          icon: p.icon,
-          label: p.label,
-          color: p.color,
-          cdMs: p.cdMs,
-          cdRemainMs: Math.max(0, (p.cdUntil || 0) - now),
-          prop: p
+          targetKind: "prop", targetId: p.id, action: p.kind,
+          x: p.x, y: p.y, icon: p.icon, label: p.label, color: p.color,
+          cdMs: p.cdMs, cdRemainMs: Math.max(0, (p.cdUntil || 0) - now), prop: p
         };
       }
     }
 
-    // 2) Nearby intact buildings & covers
-    const blds = queryBuildingsInCircle(wx, wy, limit + 40);
+    const blds = queryBuildingsInCircle(wx, wy, limit + 36);
     for (let i = 0; i < blds.length; i++) {
       const b = blds[i];
       if (b.destroyed) continue;
+      const info = getBuildingInteraction(b);
+      if (!info) continue;
       const cx = Math.max(b.x, Math.min(wx, b.x + b.w));
       const cy = Math.max(b.y, Math.min(wy, b.y + b.h));
       const d = Math.hypot(wx - cx, wy - cy);
       if (d < bestDist) {
-        const info = getBuildingInteraction(b);
-        if (!info) continue;
         bestDist = d;
         best = {
-          targetKind: "building",
-          targetId: String(b.id),
-          action: info.action,
-          x: cx,
-          y: cy,
-          bx: b.x + b.w * 0.5,
-          by: b.y,
-          icon: info.icon,
-          label: info.label,
-          color: info.color,
-          cdMs: info.cdMs,
-          cdRemainMs: Math.max(0, (b._interactCdUntil || 0) - now),
-          building: b
+          targetKind: "building", targetId: String(b.id), action: info.action,
+          x: cx, y: cy, bx: b.x + b.w * 0.5, by: b.y,
+          icon: info.icon, label: info.label, color: info.color,
+          cdMs: info.cdMs, cdRemainMs: Math.max(0, (b._interactCdUntil || 0) - now), building: b
         };
       }
     }
@@ -2360,41 +2321,34 @@
 
   function drawInteractProps(ctx, vx, vy, vw, vh, tick) {
     const now = Date.now();
-    const pulse = 0.5 + 0.5 * Math.sin((tick || 0) * 0.08);
+    const pulse = 0.5 + 0.5 * Math.sin((tick || 0) * 0.09);
     ctx.save();
     for (let i = 0; i < INTERACT_PROPS.length; i++) {
       const p = INTERACT_PROPS[i];
-      if (p.x + 40 < vx || p.x - 40 > vx + vw || p.y + 40 < vy || p.y - 40 > vy + vh) continue;
+      if (p.x + 48 < vx || p.x - 48 > vx + vw || p.y + 48 < vy || p.y - 48 > vy + vh) continue;
       const onCd = (p.cdUntil || 0) > now;
       ctx.save();
       ctx.translate(p.x, p.y);
-      ctx.globalAlpha = onCd ? 0.38 : 1;
+      ctx.globalAlpha = onCd ? 0.36 : 1;
 
-      // Ground halo
       ctx.beginPath();
-      ctx.arc(0, 0, 20 + (onCd ? 0 : pulse * 4), 0, Math.PI * 2);
-      ctx.fillStyle = onCd ? "rgba(100,116,139,0.22)" : p.color + "33";
+      ctx.arc(0, 0, 21 + (onCd ? 0 : pulse * 4), 0, Math.PI * 2);
+      ctx.fillStyle = onCd ? "rgba(100,116,139,0.2)" : p.color + "33";
       ctx.fill();
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 2.2;
       ctx.strokeStyle = onCd ? "rgba(148,163,184,0.45)" : p.color;
       ctx.stroke();
 
-      // Prop base badge
-      ctx.fillStyle = "rgba(15,23,42,0.88)";
-      ctx.beginPath();
-      ctx.arc(0, 0, 14, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.fillStyle = "rgba(15,23,42,0.9)";
+      ctx.beginPath(); ctx.arc(0, 0, 15, 0, Math.PI * 2); ctx.fill();
 
-      ctx.font = "15px sans-serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
+      ctx.font = "16px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
       ctx.fillText(p.icon, 0, 1);
 
       if (onCd) {
         const rem = Math.ceil(((p.cdUntil || 0) - now) / 1000);
-        ctx.font = "bold 10px sans-serif";
-        ctx.fillStyle = "#E2E8F0";
-        ctx.fillText(rem + "s", 0, 24);
+        ctx.font = "bold 10px sans-serif"; ctx.fillStyle = "#E2E8F0";
+        ctx.fillText(rem + "s", 0, 25);
       }
       ctx.restore();
     }
