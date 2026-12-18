@@ -489,6 +489,8 @@ const worldInterval = setInterval(() => {
     }
   }
 
+  matchManager.tickRbcExpiry(now);
+
   // Compact snapshot broadcast (includes team, buff flags, and lastFlipX for crisp sync)
   const playerSnap = [];
   for (const c of clients.values()) {
@@ -509,6 +511,7 @@ const worldInterval = setInterval(() => {
       cornBoost: p.cornBoostUntil > now ? 1 : 0,
       rbcCarry: !!p.rbcCarry,
       rbcControlled: p.rbcControlledUntil > now ? 1 : 0,
+      rbcMode: p.rbcControlledUntil > now ? (p.rbcControlledMode || "basic") : "",
       rbcSeq: p.rbcControlSeq || 0,
       lifeSeq: p.lifeSeq || 1
     });
@@ -656,7 +659,8 @@ server.on("upgrade", (req, socket) => {
     vote: voteManager.getVoteSnapshot(),
     voteCooldownMs: voteManager.getCooldownRemainingMs(),
     buildings: getDamagedBuildingsSnapshot(),
-    lifeSeq: 1
+    lifeSeq: 1,
+    rbcSeq: client.player ? (client.player.rbcControlSeq || 0) : 0
   });
 
   let buf = Buffer.alloc(0);
@@ -713,7 +717,7 @@ server.on("upgrade", (req, socket) => {
             hp: Number(msg.hp) || 1000, maxHp: Number(msg.maxHp) || 1000,
             lvl: Math.max(1, Number(msg.lvl) || 1),
             giraffe: false, berserk: false, dodge: false, dashing: false, dead: false,
-            rbcCarry: false, rbcControlledUntil: 0, rbcControlledBy: null, rbcControlSeq: 0, rbcReleaseHoldUntil: 0, rbcAckSeqRequired: 0, lifeSeq: 1, respawnGraceUntil: 0, team: null, modeRole: null
+            rbcCarry: false, rbcControlledUntil: 0, rbcControlledBy: null, rbcControlledMode: "", rbcControlSeq: 0, rbcReleaseHoldUntil: 0, rbcAckSeqRequired: 0, lastReleaseResendAt: 0, lastForceResendAt: 0, lifeSeq: 1, respawnGraceUntil: 0, team: null, modeRole: null
           };
           if (matchManager.isOpenWorld()) {
             ensureMonsters();
@@ -730,7 +734,8 @@ server.on("upgrade", (req, socket) => {
             vote: voteManager.getVoteSnapshot(),
             voteCooldownMs: voteManager.getCooldownRemainingMs(),
             buildings: getDamagedBuildingsSnapshot(),
-            lifeSeq: client.player.lifeSeq || 1
+            lifeSeq: client.player.lifeSeq || 1,
+            rbcSeq: client.player.rbcControlSeq || 0
           });
           if (mergedProf) {
             wsSend(socket, { type: "profile_sync", account: accKey, profile: mergedProf });
@@ -887,13 +892,18 @@ server.on("upgrade", (req, socket) => {
                 const cl = (!matchManager.isOpenWorld() && matchManager.match.arena)
                   ? GAME_MODES.clampToArena(matchManager.match.arena, nx, ny, m.r || 16)
                   : { x: Math.max(40, Math.min(WIRYE_MAP.WORLD_W - 40, nx)), y: Math.max(40, Math.min(WIRYE_MAP.WORLD_H - 40, ny)) };
-                if (!WIRYE_MAP.isSolid(cl.x, cl.y, Math.min(10, (m.r || 14) * 0.45))) {
+                const mRad = Math.min(10, (m.r || 14) * 0.45);
+                if (!WIRYE_MAP.isSolid(cl.x, cl.y, mRad)) {
                   m.x = cl.x;
+                  m.y = cl.y;
+                } else if (!WIRYE_MAP.isSolid(cl.x, m.y, mRad)) {
+                  m.x = cl.x;
+                } else if (!WIRYE_MAP.isSolid(m.x, cl.y, mRad)) {
                   m.y = cl.y;
                 }
                 m.vx = 0;
                 m.vy = 0;
-                const lockMs = Math.max(0, Math.min(1500, Number(msg.lockMs) || 900));
+                const lockMs = Math.max(0, Math.min(1500, Number(msg.lockMs) || 1100));
                 m.rbcLockUntil = Date.now() + lockMs;
                 m.rbcControlledBy = id;
                 m.stun = Math.max(m.stun || 0, 12);
@@ -913,8 +923,13 @@ server.on("upgrade", (req, socket) => {
                   const cl = (!matchManager.isOpenWorld() && matchManager.match.arena)
                     ? GAME_MODES.clampToArena(matchManager.match.arena, rx, ry, m.r || 16)
                     : { x: Math.max(40, Math.min(WIRYE_MAP.WORLD_W - 40, rx)), y: Math.max(40, Math.min(WIRYE_MAP.WORLD_H - 40, ry)) };
-                  if (!WIRYE_MAP.isSolid(cl.x, cl.y, Math.min(10, (m.r || 14) * 0.45))) {
+                  const mRad = Math.min(10, (m.r || 14) * 0.45);
+                  if (!WIRYE_MAP.isSolid(cl.x, cl.y, mRad)) {
                     m.x = cl.x;
+                    m.y = cl.y;
+                  } else if (!WIRYE_MAP.isSolid(cl.x, m.y, mRad)) {
+                    m.x = cl.x;
+                  } else if (!WIRYE_MAP.isSolid(m.x, cl.y, mRad)) {
                     m.y = cl.y;
                   }
                 }

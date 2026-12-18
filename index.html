@@ -206,6 +206,9 @@
           </div>
         </div>
       </div>
+      <div id="rbc-lock-banner" class="hidden px-3 py-1 rounded-full bg-rose-950/90 border-2 border-rose-400 text-rose-100 text-xs font-black shadow-lg tracking-wide whitespace-nowrap">
+        🔴 적혈구 포획됨! 조이스틱·조작 잠김
+      </div>
       <div id="game-toast" class="bg-slate-950/85 border border-amber-400/50 rounded-full px-3 py-0.5 text-amber-300 text-[11px] font-bold opacity-0 transition-opacity shadow whitespace-nowrap"></div>
     </div>
 
@@ -288,6 +291,10 @@
       <div id="joy-base" class="touch-pad fixed bottom-3 left-3 z-30 w-24 h-24 rounded-full bg-slate-900/35 border-2 border-slate-400/50 flex items-center justify-center shadow-lg">
         <div class="w-2 h-2 rounded-full bg-white/30"></div>
         <div id="joy-knob" class="pointer-events-none absolute w-10 h-10 rounded-full bg-white/80 border border-white shadow"></div>
+        <div id="joy-lock" class="pointer-events-none hidden absolute inset-0 rounded-full bg-rose-950/80 border-2 border-rose-400 flex flex-col items-center justify-center text-rose-100 font-black leading-tight">
+          <span class="text-base leading-none">🔒</span>
+          <span class="text-[9px] mt-0.5">잠김</span>
+        </div>
       </div>
 
       <div class="fixed bottom-3 right-3 z-30 flex items-end gap-2">
@@ -296,6 +303,7 @@
             <span>대쉬</span>
           </div>
           <div id="dash-cd" class="pointer-events-none hidden absolute inset-0 rounded-full bg-black/75 text-cyan-200 font-mono font-bold text-xs flex items-center justify-center"></div>
+          <div id="dash-lock" class="pointer-events-none hidden absolute inset-0 rounded-full bg-rose-950/80 border border-rose-400 text-rose-100 font-black text-xs flex items-center justify-center">🔒</div>
         </div>
 
         <div id="ult-pad" class="touch-pad relative w-16 h-16 rounded-full bg-amber-500/25 border-2 border-amber-300/70 flex items-center justify-center cursor-grab active:cursor-grabbing shadow-lg">
@@ -304,6 +312,7 @@
             <span class="text-[8px] font-bold opacity-80">드래그</span>
           </div>
           <div id="ult-cd" class="pointer-events-none hidden absolute inset-0 rounded-full bg-black/75 text-amber-200 font-mono font-bold text-xs flex items-center justify-center"></div>
+          <div id="ult-lock" class="pointer-events-none hidden absolute inset-0 rounded-full bg-rose-950/80 border border-rose-400 text-rose-100 font-black text-sm flex items-center justify-center">🔒</div>
         </div>
 
         <div id="atk-pad" class="touch-pad relative w-20 h-20 rounded-full bg-sky-500/25 border-2 border-sky-300/70 flex items-center justify-center cursor-grab active:cursor-grabbing shadow-lg">
@@ -312,6 +321,7 @@
             <span id="atk-pad-sub" class="text-[8px] font-bold opacity-80">드래그</span>
           </div>
           <div id="atk-cd" class="pointer-events-none hidden absolute inset-0 rounded-full bg-black/65 text-sky-200 font-mono font-bold text-xs flex items-center justify-center"></div>
+          <div id="atk-lock" class="pointer-events-none hidden absolute inset-0 rounded-full bg-rose-950/80 border border-rose-400 text-rose-100 font-black text-base flex items-center justify-center">🔒</div>
         </div>
       </div>
     </div>
@@ -1446,8 +1456,15 @@
       if (msg.type === "welcome") {
         myServerId = msg.id;
         serverVersion = typeof msg.serverVersion === "number" ? msg.serverVersion : 0;
-        if (typeof msg.lifeSeq === "number" && game && game.player) {
-          game.player.lifeSeq = msg.lifeSeq;
+        if (game && game.player) {
+          if (typeof msg.lifeSeq === "number") game.player.lifeSeq = msg.lifeSeq;
+          game.player.rbcAckSeq = typeof msg.rbcSeq === "number" ? msg.rbcSeq : 0;
+          game.player.rbcControlledTimer = 0;
+          game.player.rbcControllerNick = "";
+          game.player.rbcControlledMode = "";
+          game.player.rbcControllerId = null;
+          game.player.rbcDragAngle = 0;
+          cancelTouchControlsForLock();
         }
         if (typeof msg.online === "number") {
           serverOnlineCount = msg.online;
@@ -1573,13 +1590,25 @@
                 pl.lifeSeq = p.lifeSeq;
               }
               if (p.rbcControlled && (p.rbcSeq || 0) >= (pl.rbcAckSeq || 0) && !pl.dead) {
+                if (typeof p.rbcSeq === "number") pl.rbcAckSeq = Math.max(pl.rbcAckSeq || 0, p.rbcSeq);
+                const prevX = pl.x, prevY = pl.y;
                 if (typeof p.x === "number" && typeof p.y === "number") {
                   pl.x = p.x;
                   pl.y = p.y;
                 }
+                if (Math.hypot(pl.x - prevX, pl.y - prevY) > 1.5) {
+                  pl.rbcDragAngle = Math.atan2(pl.y - prevY, pl.x - prevX);
+                }
+                pl.physVx = 0;
+                pl.physVy = 0;
+                pl.uDashTimer = 0;
+                pl.dodgeTimer = 0;
+                pl.rbcControlledTimer = Math.max(pl.rbcControlledTimer, 24);
+                if (typeof p.rbcMode === "string" && p.rbcMode) pl.rbcControlledMode = p.rbcMode;
                 if (typeof p.dir === "string") pl.dir = p.dir;
                 pl.lastFlipX = !!p.lastFlipX;
                 pl.moving = !!p.moving;
+                cancelTouchControlsForLock();
               }
             }
             continue;
@@ -1827,43 +1856,57 @@
         if (typeof msg.seq === "number" && msg.seq < (pl.rbcAckSeq || 0)) return;
         if (typeof msg.seq === "number") pl.rbcAckSeq = Math.max(pl.rbcAckSeq || 0, msg.seq);
         if (msg.release) {
-          if (typeof msg.x === "number" && typeof msg.y === "number" && !WIRYE_MAP.isSolid(msg.x, msg.y, 4)) {
+          if (Number.isFinite(msg.x) && Number.isFinite(msg.y)) {
             pl.x = msg.x;
             pl.y = msg.y;
-            pl.physVx = 0;
-            pl.physVy = 0;
+            if (window.WIRYE_MAP && WIRYE_MAP.isSolid(pl.x, pl.y, 4) && WIRYE_MAP.queryBuildingsInCircle && WIRYE_MAP.pushOutOfBuilding) {
+              const hits = WIRYE_MAP.queryBuildingsInCircle(pl.x, pl.y, 12);
+              for (const b of hits) WIRYE_MAP.pushOutOfBuilding(pl, b, 10);
+            }
           }
+          pl.physVx = 0;
+          pl.physVy = 0;
+          pl.uDashTimer = 0;
+          pl.dodgeTimer = 0;
           pl.rbcControlledTimer = 0;
           pl.rbcControllerNick = "";
+          pl.rbcControlledMode = "";
+          pl.rbcControllerId = null;
           pl.moving = false;
+          cancelTouchControlsForLock();
           sendPlayerStateNow();
           return;
         }
         if (!pl.dead) {
-          if (typeof msg.x === "number" && typeof msg.y === "number") {
+          if (Number.isFinite(msg.x) && Number.isFinite(msg.y)) {
+            const prevX = pl.x, prevY = pl.y;
             pl.x = msg.x;
             pl.y = msg.y;
             if (window.WIRYE_MAP && WIRYE_MAP.isSolid(pl.x, pl.y, 6) && WIRYE_MAP.queryBuildingsInCircle && WIRYE_MAP.pushOutOfBuilding) {
               const hits = WIRYE_MAP.queryBuildingsInCircle(pl.x, pl.y, 12);
               for (const b of hits) WIRYE_MAP.pushOutOfBuilding(pl, b, 10);
             }
+            if (Math.hypot(pl.x - prevX, pl.y - prevY) > 1.5) {
+              pl.rbcDragAngle = Math.atan2(pl.y - prevY, pl.x - prevX);
+              VFX_ENGINE.spawnHitSparks(game.particles, prevX, prevY, "#FB7185", 2, 2.2);
+            }
             pl.physVx = 0;
             pl.physVy = 0;
             if (typeof msg.dir === "string") pl.dir = msg.dir;
             if (typeof msg.lastFlipX === "boolean") pl.lastFlipX = msg.lastFlipX;
             if (typeof msg.moving === "boolean") pl.moving = msg.moving;
-            if (typeof msg.lockMs === "number" && msg.lockMs > 0) {
-              const wasLocked = pl.rbcControlledTimer > 0;
-              pl.rbcControlledTimer = Math.max(pl.rbcControlledTimer, Math.ceil((msg.lockMs / 1000) * 60));
-              pl.rbcControllerNick = msg.fromNick || "이혜나";
-              pl.uDashTimer = 0;
-              pl.dodgeTimer = 0;
-              if (!wasLocked) {
-                addFloatText(pl.x, pl.y - 42, "🔴 적혈구 조종당함! (행동 불가)", "#FDA4AF", true);
-              }
-            }
-            if (game.tick % 6 === 0) {
-              game.effects.push({ type: "rbc_grab", x: pl.x, y: pl.y, r: 22, ang: 0, life: 10, maxLife: 10 });
+            const wasLocked = pl.rbcControlledTimer > 0;
+            const lockMs = Number(msg.lockMs) > 0 ? Number(msg.lockMs) : 1100;
+            pl.rbcControlledTimer = Math.max(pl.rbcControlledTimer, Math.max(24, Math.ceil((lockMs / 1000) * 60)));
+            pl.rbcControllerNick = msg.fromNick || "이혜나";
+            pl.rbcControlledMode = msg.mode === "ult" ? "ult" : "basic";
+            pl.rbcControllerId = msg.fromId || null;
+            pl.uDashTimer = 0;
+            pl.dodgeTimer = 0;
+            cancelTouchControlsForLock();
+            if (!wasLocked) {
+              game.effects.push({ type: "rbc_grab", x: pl.x, y: pl.y, r: 28, ang: pl.rbcDragAngle || 0, life: 14, maxLife: 14 });
+              addFloatText(pl.x, pl.y - 44, pl.rbcControlledMode === "ult" ? "🔴 순환계 적혈구 포획! (조작 잠김)" : "🔴 적혈구 조종당함! (조작 잠김)", "#FDA4AF", true);
             }
           }
         }
@@ -1945,6 +1988,9 @@
           if (msg.team === null) {
             pl.relicId = null; pl.blessed = false; pl.awakened = false; pl.cornBoost = false; pl.shield = false;
           }
+          if (typeof releaseRbcCapture === "function") releaseRbcCapture();
+          if (typeof releaseAllCirculatoryCarries === "function") releaseAllCirculatoryCarries(false);
+          cancelTouchControlsForLock();
           pl.dead = false;
           pl.stunTimer = 0;
           pl.slowTimer = 0;
@@ -1952,6 +1998,9 @@
           pl.rbcCapture = null;
           pl.rbcControlledTimer = 0;
           pl.rbcControllerNick = "";
+          pl.rbcControlledMode = "";
+          pl.rbcControllerId = null;
+          pl.rbcDragAngle = 0;
           pl.bombCoreGlow = 0;
           pl.physVx = 0;
           pl.physVy = 0;
@@ -1973,6 +2022,7 @@
           if (msg.team !== undefined) pl.team = msg.team || null;
           if (msg.modeRole !== undefined) pl.modeRole = msg.modeRole || null;
           if (typeof msg.lifeSeq === "number") pl.lifeSeq = Math.max(pl.lifeSeq || 1, msg.lifeSeq);
+          cancelTouchControlsForLock();
           pl.dead = false;
           pl.shield = true;
           pl.stunTimer = 0;
@@ -1981,6 +2031,9 @@
           pl.rbcCapture = null;
           pl.rbcControlledTimer = 0;
           pl.rbcControllerNick = "";
+          pl.rbcControlledMode = "";
+          pl.rbcControllerId = null;
+          pl.rbcDragAngle = 0;
           pl.bombCoreGlow = 0;
           if (pl.char && pl.char.id === "jeong_siwoo") {
             pl.ultCd = 0;
@@ -2005,6 +2058,9 @@
           if (pl && typeof msg.victimLifeSeq === "number" && (pl.lifeSeq || 1) > msg.victimLifeSeq) {
             return;
           }
+          if (typeof releaseRbcCapture === "function") releaseRbcCapture();
+          if (typeof releaseAllCirculatoryCarries === "function") releaseAllCirculatoryCarries(true);
+          cancelTouchControlsForLock();
           if (pl) {
             pl.hp = 0;
             pl.dead = true;
@@ -2014,6 +2070,9 @@
             pl.rbcCapture = null;
             pl.rbcControlledTimer = 0;
             pl.rbcControllerNick = "";
+            pl.rbcControlledMode = "";
+            pl.rbcControllerId = null;
+            pl.rbcDragAngle = 0;
             if (msg.convertedToTeam) {
               pl.team = msg.convertedToTeam;
               pl.modeRole = "infected";
@@ -2449,7 +2508,7 @@
         lvl: 1, xp: 0, nextXp: 70, kills: 0,
         atkCd: 0, ultCd: 0, ultMaxCd: 3, stunTimer: 0, slowTimer: 0,
         giraffeTimer: 0, berserkTimer: 0, trailTimer: 0, trailAcc: 0,
-        rbcCarryTimer: 0, rbcCapture: null, rbcControlledTimer: 0, rbcControllerNick: "", rbcAckSeq: 0, lifeSeq: 1, bombCoreGlow: 0, selfDestructRespawnReset: false,
+        rbcCarryTimer: 0, rbcCapture: null, rbcControlledTimer: 0, rbcControllerNick: "", rbcControlledMode: "", rbcControllerId: null, rbcDragAngle: 0, rbcAckSeq: 0, lifeSeq: 1, bombCoreGlow: 0, selfDestructRespawnReset: false,
         trailLastX: WIRYE_MAP.SPAWN_X, trailLastY: WIRYE_MAP.SPAWN_Y,
         dodgeTimer: 0, dashVx: 0, dashVy: 0,
         uDashTimer: 0, uDashCd: 0, uDashMaxCd: 30, uDashVx: 0, uDashVy: 0,
@@ -2581,6 +2640,12 @@
       }
       return false;
     }
+
+    function isLocalControlsLockedByRbc() {
+      const pl = game && game.player;
+      return !!(pl && !pl.dead && pl.rbcControlledTimer > 0);
+    }
+    let cancelTouchControlsForLock = () => {};
 
     function isNightHunterHiddenFromLocal(wx, wy, team, modeTag) {
       if (matchState.phase === "open_world" || matchState.modeId !== "night_festival") return false;
@@ -3122,8 +3187,8 @@
               game.effects.splice(ei, 1);
             }
           }
-          const lungKinds = ["rbc", "wbc", "platelet", "rbc", "wbc", "platelet"];
-          const sysKinds = ["rbc", "wbc", "rbc", "platelet", "wbc", "rbc"];
+          const lungKinds = ["rbc", "wbc", "rbc", "platelet", "rbc", "wbc"];
+          const sysKinds = ["rbc", "wbc", "rbc", "platelet", "rbc", "wbc", "rbc", "platelet"];
           const cells = [];
           lungKinds.forEach((kind, idx) => cells.push({ kind, loop: "lung", phase: idx / lungKinds.length, speed: 0.009 }));
           sysKinds.forEach((kind, idx) => cells.push({ kind, loop: "systemic", phase: idx / sysKinds.length, speed: 0.0075 }));
@@ -3597,7 +3662,7 @@
                 pl.rbcCarryTimer = 180;
                 if (onlineMode) {
                   if (pickedKind === "monster") {
-                    wsSend({ type: "drag_monster", mid: picked.id, x: Math.round(picked.x), y: Math.round(picked.y), lockMs: 900 });
+                    wsSend({ type: "drag_monster", mid: picked.id, x: Math.round(picked.x), y: Math.round(picked.y), lockMs: 1100 });
                   } else {
                     wsSend({
                       type: "drag_player",
@@ -3607,7 +3672,8 @@
                       dir: picked.dir || "down",
                       lastFlipX: !!picked.lastFlipX,
                       moving: false,
-                      lockMs: 900
+                      lockMs: 1100,
+                      mode: "basic"
                     });
                   }
                 }
@@ -3801,13 +3867,14 @@
           case "lee_hyena": {
             VFX_ENGINE.addShake(game.vfx, 11);
             VFX_ENGINE.addFlash(game.vfx, "#F43F5E", 0.20);
+            if (typeof releaseAllCirculatoryCarries === "function") releaseAllCirculatoryCarries(true);
             for (let ei = game.effects.length - 1; ei >= 0; ei--) {
               if (game.effects[ei].type === "circulatory_system" && game.effects[ei].owner === "self") {
                 game.effects.splice(ei, 1);
               }
             }
-            const lungKinds = ["rbc", "wbc", "platelet", "rbc", "wbc", "platelet"];
-            const sysKinds = ["rbc", "wbc", "rbc", "platelet", "wbc", "rbc"];
+            const lungKinds = ["rbc", "wbc", "rbc", "platelet", "rbc", "wbc"];
+            const sysKinds = ["rbc", "wbc", "rbc", "platelet", "rbc", "wbc", "rbc", "platelet"];
             const cells = [];
             lungKinds.forEach((kind, idx) => {
               cells.push({ kind, loop: "lung", phase: idx / lungKinds.length, speed: 0.009, hitCd: 0, carryId: null, carryKind: null });
@@ -3958,11 +4025,22 @@
       const joyBase = document.getElementById("joy-base");
       const joyKnob = document.getElementById("joy-knob");
       let joyPid = null;
+      const activePadCancels = [];
+
+      const cancelJoy = () => {
+        if (joyPid !== null) {
+          try { joyBase.releasePointerCapture(joyPid); } catch (_) {}
+          joyPid = null;
+        }
+        joyKnob.style.transform = "translate(0,0)";
+        game.joy.dx = 0;
+        game.joy.dy = 0;
+      };
 
       const updateJoy = (cx, cy) => {
         const r = joyBase.getBoundingClientRect();
         const ox = r.left + r.width / 2, oy = r.top + r.height / 2;
-        const maxR = r.width / 2 - 16;
+        const maxR = Math.max(10, r.width / 2 - 16);
         let dx = cx - ox, dy = cy - oy;
         const d = Math.hypot(dx, dy);
         if (d > maxR) { dx = (dx / d) * maxR; dy = (dy / d) * maxR; }
@@ -3971,10 +4049,24 @@
       };
       joyBase.addEventListener("pointerdown", e => {
         if (e.pointerType === "touch") { inputMode = "touch"; applyInputModeUI(); }
-        joyPid = e.pointerId; joyBase.setPointerCapture(e.pointerId); updateJoy(e.clientX, e.clientY);
+        if (isLocalControlsLockedByRbc()) {
+          e.preventDefault();
+          cancelTouchControlsForLock();
+          return;
+        }
+        joyPid = e.pointerId;
+        try { joyBase.setPointerCapture(e.pointerId); } catch (_) {}
+        updateJoy(e.clientX, e.clientY);
       });
-      joyBase.addEventListener("pointermove", e => { if (e.pointerId === joyPid) updateJoy(e.clientX, e.clientY); });
-      const endJoy = e => { if (e.pointerId !== joyPid) return; joyPid = null; joyKnob.style.transform = "translate(0,0)"; game.joy.dx = 0; game.joy.dy = 0; };
+      joyBase.addEventListener("pointermove", e => {
+        if (e.pointerId !== joyPid) return;
+        if (isLocalControlsLockedByRbc()) {
+          cancelTouchControlsForLock();
+          return;
+        }
+        updateJoy(e.clientX, e.clientY);
+      });
+      const endJoy = e => { if (e.pointerId !== joyPid) return; cancelJoy(); };
       joyBase.addEventListener("pointerup", endJoy);
       joyBase.addEventListener("pointercancel", endJoy);
 
@@ -3982,6 +4074,16 @@
         const pad = document.getElementById(padId);
         const knob = document.getElementById(knobId);
         let pid = null;
+
+        const cancelPad = () => {
+          if (pid !== null) {
+            try { pad.releasePointerCapture(pid); } catch (_) {}
+            pid = null;
+          }
+          knob.style.transform = "translate(0,0)";
+          if (game.aim.isUlt === isUlt) game.aim.active = false;
+        };
+        activePadCancels.push(cancelPad);
 
         const updateAim = (cx, cy) => {
           const r = pad.getBoundingClientRect();
@@ -3997,12 +4099,23 @@
 
         pad.addEventListener("pointerdown", e => {
           if (e.pointerType === "touch") { inputMode = "touch"; applyInputModeUI(); }
-          if (isAnyModalOpen() || isMatchInputFrozen() || game.player.dead || game.player.stunTimer > 0 || game.player.rbcControlledTimer > 0 || (game.player.rbcCapture && game.player.rbcCarryTimer > 0)) return;
+          if (isAnyModalOpen() || isMatchInputFrozen() || game.player.dead || game.player.stunTimer > 0 || game.player.rbcControlledTimer > 0 || (game.player.rbcCapture && game.player.rbcCarryTimer > 0)) {
+            cancelTouchControlsForLock();
+            return;
+          }
           if ((isUlt && game.player.ultCd > 0) || (!isUlt && game.player.atkCd > 0)) return;
-          pid = e.pointerId; pad.setPointerCapture(e.pointerId);
+          pid = e.pointerId;
+          try { pad.setPointerCapture(e.pointerId); } catch (_) {}
           updateAim(e.clientX, e.clientY);
         });
-        pad.addEventListener("pointermove", e => { if (e.pointerId === pid) updateAim(e.clientX, e.clientY); });
+        pad.addEventListener("pointermove", e => {
+          if (e.pointerId !== pid) return;
+          if (isLocalControlsLockedByRbc()) {
+            cancelTouchControlsForLock();
+            return;
+          }
+          updateAim(e.clientX, e.clientY);
+        });
         const release = e => {
           if (e.pointerId !== pid) return;
           pid = null; knob.style.transform = "translate(0,0)";
@@ -4020,10 +4133,18 @@
       bindDragBtn("atk-pad", "atk-knob", false);
       bindDragBtn("ult-pad", "ult-knob", true);
 
+      cancelTouchControlsForLock = () => {
+        cancelJoy();
+        for (const fn of activePadCancels) fn();
+        game.aim.active = false;
+        game.mouse.leftDown = false;
+      };
+
       const dashPad = document.getElementById("dash-pad");
       dashPad.addEventListener("pointerdown", e => {
         e.preventDefault();
         if (e.pointerType === "touch") { inputMode = "touch"; applyInputModeUI(); }
+        if (isLocalControlsLockedByRbc()) { cancelTouchControlsForLock(); return; }
         triggerUniversalDash();
       });
 
@@ -4233,6 +4354,14 @@
       totalKills: document.getElementById("hud-total-kills"),
       net: document.getElementById("hud-net"),
       zone: document.getElementById("zone-banner"),
+      rbcLockBanner: document.getElementById("rbc-lock-banner"),
+      joyBase: document.getElementById("joy-base"),
+      joyLock: document.getElementById("joy-lock"),
+      dashLock: document.getElementById("dash-lock"),
+      ultLock: document.getElementById("ult-lock"),
+      atkLock: document.getElementById("atk-lock"),
+      dashPad: document.getElementById("dash-pad"),
+      ultPad: document.getElementById("ult-pad"),
       buffGiraffe: document.getElementById("buff-giraffe"),
       buffBerserk: document.getElementById("buff-berserk"),
       buffTrail: document.getElementById("buff-trail"),
@@ -4298,21 +4427,49 @@
             m.tx = rx; m.ty = ry; m.vx = 0; m.vy = 0;
             m.stun = Math.max(m.stun || 0, 10);
           }
-          localRbcMonGrace.set(cap.id, Date.now() + 750);
+          localRbcMonGrace.set(cap.id, Date.now() + 950);
           if (onlineMode) wsSend({ type: "drag_release", mid: cap.id, x: rx, y: ry });
         } else if (cap.kind === "player") {
           const rp = remotePlayers.get(cap.id);
           const rx = Math.round(cap.x);
           const ry = Math.round(cap.y);
           if (rp) {
-            rp.x = rx; rp.y = ry; rp.tx = rx; rp.ty = ry;
+            rp.x = rx; rp.y = ry; rp.tx = rx; rp.ty = ry; rp.moving = false;
           }
-          localRbcPlayerGrace.set(cap.id, Date.now() + 750);
+          localRbcPlayerGrace.set(cap.id, Date.now() + 950);
           if (onlineMode) wsSend({ type: "drag_release", targetId: cap.id, x: rx, y: ry });
         }
       }
       pl.rbcCapture = null;
       pl.rbcCarryTimer = 0;
+    }
+
+    function releaseAllCirculatoryCarries(sendNet = true) {
+      if (!game || !Array.isArray(game.effects)) return;
+      const now = Date.now();
+      for (const e of game.effects) {
+        if (!e || e.type !== "circulatory_system" || e.visualOnly || !Array.isArray(e.cells)) continue;
+        for (const c of e.cells) {
+          if (!c || c.kind !== "rbc" || !c.carryId) continue;
+          if (c.carryKind === "monster") {
+            const rm = game.monsters.find(mm => mm.id === c.carryId);
+            const rx = Math.round(rm ? rm.x : (e.cx || e.x || 0));
+            const ry = Math.round(rm ? rm.y : (e.cy || e.y || 0));
+            if (rm) { rm.tx = rx; rm.ty = ry; rm.vx = 0; rm.vy = 0; }
+            localRbcMonGrace.set(c.carryId, now + 950);
+            if (sendNet && onlineMode) wsSend({ type: "drag_release", mid: c.carryId, x: rx, y: ry });
+          } else if (c.carryKind === "player") {
+            const rrp = remotePlayers.get(c.carryId);
+            const rx = Math.round(rrp ? rrp.x : (e.cx || e.x || 0));
+            const ry = Math.round(rrp ? rrp.y : (e.cy || e.y || 0));
+            if (rrp) { rrp.tx = rx; rrp.ty = ry; rrp.moving = false; }
+            localRbcPlayerGrace.set(c.carryId, now + 950);
+            if (sendNet && onlineMode) wsSend({ type: "drag_release", targetId: c.carryId, x: rx, y: ry });
+          }
+          c.carryId = null;
+          c.carryKind = null;
+        }
+      }
     }
 
     function updateGame() {
@@ -4366,6 +4523,12 @@
           // Victim possessed by enemy RBC: cannot self-move, cast, or dash
           pl.uDashTimer = 0;
           pl.dodgeTimer = 0;
+          pl.physVx = 0;
+          pl.physVy = 0;
+          cancelTouchControlsForLock();
+          if (game.tick % 6 === 0) {
+            game.effects.push({ type: "rbc_grab", x: pl.x, y: pl.y, r: 26, ang: pl.rbcDragAngle || 0, life: 12, maxLife: 12 });
+          }
         } else if (pl.rbcCapture && pl.rbcCarryTimer > 0 && !isMatchInputFrozen()) {
           // Lee Hyena POV possession: own body stays stationary & invulnerable, inputs steer captured target direction only
           pl.moving = false;
@@ -4397,7 +4560,7 @@
               m.stun = Math.max(m.stun || 0, 14);
               cap.x = m.x; cap.y = m.y;
               if (onlineMode && game.tick % 2 === 0) {
-                wsSend({ type: "drag_monster", mid: m.id, x: Math.round(m.x), y: Math.round(m.y), lockMs: 900 });
+                wsSend({ type: "drag_monster", mid: m.id, x: Math.round(m.x), y: Math.round(m.y), lockMs: 1100 });
               }
             }
           } else if (cap.kind === "player") {
@@ -4407,12 +4570,16 @@
               const targetChar = CHARACTERS.find(c => c.id === rp.charId) || CHARACTERS[0];
               const ctrlSpd = getPlayerMoveSpeed({ char: targetChar });
               if (len > plCfg.inputDeadzone) {
+                const prevCapX = cap.x, prevCapY = cap.y;
                 const tvx = (mx / Math.max(1, len)) * ctrlSpd;
                 const tvy = (my / Math.max(1, len)) * ctrlSpd;
                 moveWithSlide(cap, tvx, tvy, isSolid, plCfg.collisionRadius);
                 if (matchState.phase !== "open_world" && matchState.arena && window.GAME_MODES) {
                   const cl = GAME_MODES.clampToArena(matchState.arena, cap.x, cap.y, 12);
                   if (cl.clamped) { cap.x = cl.x; cap.y = cl.y; }
+                }
+                if (matchState.useOpenWorldSafeZone && WIRYE_MAP.isSafeZone(cap.x, cap.y)) {
+                  cap.x = prevCapX; cap.y = prevCapY;
                 }
                 cap.moving = true;
                 if (Math.abs(tvx) > 0.15) cap.lastFlipX = tvx < 0;
@@ -4433,7 +4600,8 @@
                   dir: cap.dir,
                   lastFlipX: !!cap.lastFlipX,
                   moving: !!cap.moving,
-                  lockMs: 900
+                  lockMs: 1100,
+                  mode: "basic"
                 });
               }
             }
@@ -4615,7 +4783,7 @@
       if (simMonsters && game.tick % 120 === 0) maintainLocalMonsters();
 
       for (const rp of remotePlayers.values()) {
-        const isControlledLocalTarget = !!(pl.rbcCapture && pl.rbcCapture.kind === "player" && pl.rbcCapture.id === rp.id && pl.rbcCarryTimer > 0);
+        const isControlledLocalTarget = isPlayerLocallyRbcControlled(rp.id);
         if (!isControlledLocalTarget && typeof rp.tx === "number" && typeof rp.ty === "number") {
           if (isRelayNet) {
             rp.snapAge = (rp.snapAge || 0) + 1;
@@ -4823,7 +4991,18 @@
           }
         }
 
-        if (e.life <= 0) { game.effects.splice(i, 1); continue; }
+        if (e.life <= 0) {
+          if (e.type === "circulatory_system" && !e.visualOnly && Array.isArray(e.cells)) {
+            for (const c of e.cells) {
+              if (c && c.kind === "rbc" && c.carryId) {
+                if (typeof releaseAllCirculatoryCarries === "function") releaseAllCirculatoryCarries(true);
+                break;
+              }
+            }
+          }
+          game.effects.splice(i, 1);
+          continue;
+        }
 
         if (e.type === "spikeZone") {
           if (e.visualOnly) continue;
@@ -5031,8 +5210,12 @@
             game.effects.splice(i, 1);
           }
         } else if (e.type === "circulatory_system") {
+          if (!e.visualOnly && pl.dead) {
+            if (typeof releaseAllCirculatoryCarries === "function") releaseAllCirculatoryCarries(true);
+            continue;
+          }
           if (!e.visualOnly && e.owner === "self") {
-            if (!pl.dead) { e.cx = pl.x; e.cy = pl.y; }
+            e.cx = pl.x; e.cy = pl.y;
           } else if (e.ownerId) {
             const ownerRp = remotePlayers.get(e.ownerId);
             if (ownerRp && !ownerRp.dead) { e.cx = ownerRp.x; e.cy = ownerRp.y; }
@@ -5057,18 +5240,18 @@
                   if (!c.carryId) return;
                   if (c.carryKind === "monster") {
                     const rm = game.monsters.find(mm => mm.id === c.carryId);
-                    const rx = Math.round(rm ? rm.x : pt.x);
-                    const ry = Math.round(rm ? rm.y : pt.y);
-                    if (rm) { rm.tx = rx; rm.ty = ry; rm.vx = 0; rm.vy = 0; }
-                    localRbcMonGrace.set(c.carryId, Date.now() + 750);
-                    if (sendNet && onlineMode) wsSend({ type: "drag_release", mid: c.carryId, x: rx, y: ry });
+                    const relX = Math.round(rm ? rm.x : pt.x);
+                    const relY = Math.round(rm ? rm.y : pt.y);
+                    if (rm) { rm.tx = relX; rm.ty = relY; rm.vx = 0; rm.vy = 0; }
+                    localRbcMonGrace.set(c.carryId, Date.now() + 950);
+                    if (sendNet && onlineMode) wsSend({ type: "drag_release", mid: c.carryId, x: relX, y: relY });
                   } else if (c.carryKind === "player") {
                     const rrp = remotePlayers.get(c.carryId);
-                    const rx = Math.round(rrp ? rrp.x : pt.x);
-                    const ry = Math.round(rrp ? rrp.y : pt.y);
-                    if (rrp) { rrp.tx = rx; rrp.ty = ry; }
-                    localRbcPlayerGrace.set(c.carryId, Date.now() + 750);
-                    if (sendNet && onlineMode) wsSend({ type: "drag_release", targetId: c.carryId, x: rx, y: ry });
+                    const relX = Math.round(rrp ? rrp.x : pt.x);
+                    const relY = Math.round(rrp ? rrp.y : pt.y);
+                    if (rrp) { rrp.tx = relX; rrp.ty = relY; rrp.moving = false; }
+                    localRbcPlayerGrace.set(c.carryId, Date.now() + 950);
+                    if (sendNet && onlineMode) wsSend({ type: "drag_release", targetId: c.carryId, x: relX, y: relY });
                   }
                   usedCarryIds.delete(`${c.carryKind}:${c.carryId}`);
                   c.carryId = null; c.carryKind = null;
@@ -5079,24 +5262,53 @@
                     const m = game.monsters.find(mm => mm.id === c.carryId);
                     if (m && canDamageMonster(m) && !m.stationary) {
                       activeCarry = true;
-                      if (!isSolid(pt.x, pt.y, Math.min(18, m.r || 12))) {
-                        m.x = pt.x; m.y = pt.y;
+                      let mdx = (pt.x - m.x) * 0.48;
+                      let mdy = (pt.y - m.y) * 0.48;
+                      const mdLen = Math.hypot(mdx, mdy);
+                      if (mdLen > 22) { mdx = (mdx / mdLen) * 22; mdy = (mdy / mdLen) * 22; }
+                      moveWithSlide(m, mdx, mdy, isSolid, Math.min(14, (m.r || 14) * 0.65));
+                      if (matchState.phase !== "open_world" && matchState.arena && window.GAME_MODES) {
+                        const cl = GAME_MODES.clampToArena(matchState.arena, m.x, m.y, m.r || 18);
+                        if (cl.clamped) { m.x = cl.x; m.y = cl.y; }
                       }
                       m.tx = m.x; m.ty = m.y; m.vx = 0; m.vy = 0;
                       m.stun = Math.max(m.stun || 0, 14);
-                      if (onlineMode && game.tick % 3 === 0) {
-                        wsSend({ type: "drag_monster", mid: m.id, x: Math.round(m.x), y: Math.round(m.y), lockMs: 650 });
+                      if (onlineMode && game.tick % 2 === 0) {
+                        wsSend({ type: "drag_monster", mid: m.id, x: Math.round(m.x), y: Math.round(m.y), lockMs: 1100 });
                       }
                     }
                   } else if (c.carryKind === "player") {
                     const rp = remotePlayers.get(c.carryId);
                     if (rp && canDamageRemotePlayer(rp)) {
                       activeCarry = true;
-                      rp.x += (pt.x - rp.x) * 0.45;
-                      rp.y += (pt.y - rp.y) * 0.45;
-                      rp.tx = rp.x; rp.ty = rp.y;
-                      if (onlineMode && game.tick % 3 === 0) {
-                        wsSend({ type: "drag_player", targetId: rp.id, x: Math.round(rp.x), y: Math.round(rp.y), lockMs: 650 });
+                      const prevRx = rp.x, prevRy = rp.y;
+                      let pdx = (pt.x - rp.x) * 0.48;
+                      let pdy = (pt.y - rp.y) * 0.48;
+                      const pdLen = Math.hypot(pdx, pdy);
+                      if (pdLen > 22) { pdx = (pdx / pdLen) * 22; pdy = (pdy / pdLen) * 22; }
+                      moveWithSlide(rp, pdx, pdy, isSolid, 10);
+                      if (matchState.phase !== "open_world" && matchState.arena && window.GAME_MODES) {
+                        const cl = GAME_MODES.clampToArena(matchState.arena, rp.x, rp.y, 12);
+                        if (cl.clamped) { rp.x = cl.x; rp.y = cl.y; }
+                      }
+                      if (matchState.useOpenWorldSafeZone && WIRYE_MAP.isSafeZone(rp.x, rp.y)) {
+                        rp.x = prevRx; rp.y = prevRy;
+                      }
+                      rp.tx = rp.x; rp.ty = rp.y; rp.moving = true;
+                      if (Math.abs(pt.tx) > 0.12) rp.lastFlipX = pt.tx < 0;
+                      rp.dir = Math.abs(pt.tx) > Math.abs(pt.ty) ? (pt.tx >= 0 ? "right" : "left") : (pt.ty >= 0 ? "down" : "up");
+                      if (onlineMode && game.tick % 2 === 0) {
+                        wsSend({
+                          type: "drag_player",
+                          targetId: rp.id,
+                          x: Math.round(rp.x),
+                          y: Math.round(rp.y),
+                          dir: rp.dir,
+                          lastFlipX: !!rp.lastFlipX,
+                          moving: true,
+                          lockMs: 1100,
+                          mode: "ult"
+                        });
                       }
                     }
                   }
@@ -5107,14 +5319,16 @@
                     if (!canDamageMonster(m) || m.stationary || m.kind === "boss") continue;
                     if (usedCarryIds.has(`monster:${m.id}`)) continue;
                     const d = Math.hypot(m.x - pt.x, m.y - pt.y);
-                    if (d <= (m.r || 14) + 24 && d < pickedD) { pickedD = d; picked = m; pickedKind = "monster"; }
+                    if (d <= (m.r || 14) + 38 && d < pickedD) { pickedD = d; picked = m; pickedKind = "monster"; }
                   }
                   if (!picked) {
                     for (const rp of remotePlayers.values()) {
                       if (!canDamageRemotePlayer(rp)) continue;
                       if (usedCarryIds.has(`player:${rp.id}`)) continue;
+                      const inLoopZone = Math.hypot(rp.x - cx, rp.y - cy) <= rx * 1.1;
+                      const grabR = inLoopZone ? 68 : 56;
                       const d = Math.hypot(rp.x - pt.x, rp.y - pt.y);
-                      if (d <= 28 && d < pickedD) { pickedD = d; picked = rp; pickedKind = "player"; }
+                      if (d <= grabR && d < pickedD) { pickedD = d; picked = rp; pickedKind = "player"; }
                     }
                   }
                   if (picked) {
@@ -5124,11 +5338,31 @@
                       picked.tx = picked.x; picked.ty = picked.y;
                       picked.vx = 0; picked.vy = 0;
                       picked.stun = Math.max(picked.stun || 0, 14);
+                      if (onlineMode) {
+                        wsSend({ type: "drag_monster", mid: picked.id, x: Math.round(picked.x), y: Math.round(picked.y), lockMs: 1100 });
+                      }
                     } else {
                       picked.tx = picked.x; picked.ty = picked.y;
+                      picked.moving = true;
+                      if (Math.abs(pt.tx) > 0.12) picked.lastFlipX = pt.tx < 0;
+                      picked.dir = Math.abs(pt.tx) > Math.abs(pt.ty) ? (pt.tx >= 0 ? "right" : "left") : (pt.ty >= 0 ? "down" : "up");
+                      if (onlineMode) {
+                        wsSend({
+                          type: "drag_player",
+                          targetId: picked.id,
+                          x: Math.round(picked.x),
+                          y: Math.round(picked.y),
+                          dir: picked.dir,
+                          lastFlipX: !!picked.lastFlipX,
+                          moving: true,
+                          lockMs: 1100,
+                          mode: "ult"
+                        });
+                      }
                     }
                     usedCarryIds.add(`${pickedKind}:${picked.id}`);
-                    game.effects.push({ type: "rbc_grab", x: pt.x, y: pt.y, r: 22, ang: Math.atan2(pt.ty, pt.tx), life: 12, maxLife: 12 });
+                    game.effects.push({ type: "rbc_grab", x: picked.x, y: picked.y, r: 26, ang: Math.atan2(pt.ty, pt.tx), life: 14, maxLife: 14 });
+                    VFX_ENGINE.spawnHitSparks(game.particles, picked.x, picked.y, "#F43F5E", 10, 4.6);
                   }
                 } else if (e.life <= 3) {
                   releaseCellCarry(true);
@@ -5335,46 +5569,59 @@
       if (pl.berserkTimer > 0) setHudText("bB", hudEls.buffBerserk, `🔥 광폭화 ${(pl.berserkTimer / 60).toFixed(1)}s`);
       setHudHidden("bTHide", hudEls.buffTrail, !(pl.trailTimer > 0));
       if (pl.trailTimer > 0) setHudText("bT", hudEls.buffTrail, `✨ 분신 전개 ${(pl.trailTimer / 60).toFixed(1)}s`);
-      const rbcControlledOn = pl.rbcControlledTimer > 0;
-      const rbcControllingOn = !!(pl.rbcCapture && pl.rbcCarryTimer > 0);
+      const rbcControlledOn = pl.rbcControlledTimer > 0 && !pl.dead;
+      const rbcControllingOn = !!(pl.rbcCapture && pl.rbcCarryTimer > 0) && !pl.dead;
       setHudHidden("bRHide", hudEls.buffRbc, !(rbcControlledOn || rbcControllingOn));
       if (rbcControlledOn) {
-        setHudText("bR", hudEls.buffRbc, `🔴 적혈구 조종당함 (행동 불가)`);
+        setHudText("bR", hudEls.buffRbc, pl.rbcControlledMode === "ult" ? "🔴 순환계 적혈구 포획됨! (조작 잠김)" : "🔴 적혈구 조종당함! (조작 잠김)");
       } else if (rbcControllingOn) {
         setHudText("bR", hudEls.buffRbc, `🔴 시점 조종 (${pl.rbcCapture.nick}) · 무적 ${(pl.rbcCarryTimer / 60).toFixed(1)}s`);
       }
+      setHudHidden("rbcBannerHide", hudEls.rbcLockBanner, !rbcControlledOn);
+      if (rbcControlledOn) {
+        setHudText("rbcBannerTxt", hudEls.rbcLockBanner, pl.rbcControlledMode === "ult" ? "🔴 순환계 적혈구 포획됨! 조이스틱·조작 잠김" : "🔴 적혈구 조종당함! 조이스틱·조작 잠김");
+      }
+      setHudHidden("joyLockHide", hudEls.joyLock, !rbcControlledOn);
+      setHudHidden("dashLockHide", hudEls.dashLock, !rbcControlledOn);
+      setHudHidden("ultLockHide", hudEls.ultLock, !rbcControlledOn);
+      setHudHidden("atkLockHide", hudEls.atkLock, !rbcControlledOn);
+      setHudOpacity("joyBaseOp", hudEls.joyBase, rbcControlledOn ? "0.82" : "1");
+      setHudOpacity("dashPadOp", hudEls.dashPad, rbcControlledOn ? "0.55" : "1");
+      setHudOpacity("ultPadOp", hudEls.ultPad, rbcControlledOn ? "0.55" : "1");
       setHudHidden("bSHide", hudEls.buffSlow, !(pl.slowTimer > 0));
       if (pl.slowTimer > 0) setHudText("bS", hudEls.buffSlow, `둔화 ${(pl.slowTimer / 60).toFixed(1)}s`);
 
       const basicDisabled = !!(ch.basic && ch.basic.disabled);
-      setHudHidden("atkCdHide", hudEls.atkCd, basicDisabled || !(pl.atkCd > 0));
-      if (!basicDisabled && pl.atkCd > 0) setHudText("atkCd", hudEls.atkCd, (pl.atkCd / 60).toFixed(2));
-      setHudOpacity("atkPadOp", hudEls.atkPad, basicDisabled ? "0.42" : "1");
+      setHudHidden("atkCdHide", hudEls.atkCd, rbcControlledOn || basicDisabled || !(pl.atkCd > 0));
+      if (!rbcControlledOn && !basicDisabled && pl.atkCd > 0) setHudText("atkCd", hudEls.atkCd, (pl.atkCd / 60).toFixed(2));
+      setHudOpacity("atkPadOp", hudEls.atkPad, rbcControlledOn ? "0.55" : (basicDisabled ? "0.42" : "1"));
       const ultMax = Math.max(1, pl.ultMaxCd || ULT_KILLS_REQUIRED);
       const ultDone = Math.max(0, Math.min(ultMax, ultMax - Math.ceil(pl.ultCd)));
-      setHudHidden("ultCdHide", hudEls.ultCd, !(pl.ultCd > 0));
-      if (pl.ultCd > 0) setHudText("ultCd", hudEls.ultCd, `${ultDone}/${ultMax}`);
-      setHudHidden("dashCdHide", hudEls.dashCd, !(pl.uDashCd > 0));
-      if (pl.uDashCd > 0) setHudText("dashCd", hudEls.dashCd, (pl.uDashCd / 60).toFixed(1));
+      setHudHidden("ultCdHide", hudEls.ultCd, rbcControlledOn || !(pl.ultCd > 0));
+      if (!rbcControlledOn && pl.ultCd > 0) setHudText("ultCd", hudEls.ultCd, `${ultDone}/${ultMax}`);
+      setHudHidden("dashCdHide", hudEls.dashCd, rbcControlledOn || !(pl.uDashCd > 0));
+      if (!rbcControlledOn && pl.uDashCd > 0) setHudText("dashCd", hudEls.dashCd, (pl.uDashCd / 60).toFixed(1));
 
       const atkMax = Math.max(1, getBasicCdFrames(pl));
       const atkPct = basicDisabled ? 0 : (pl.atkCd <= 0 ? 100 : Math.max(0, Math.round((1 - pl.atkCd / atkMax) * 100)));
       setHudText("pcAtkName", hudEls.pcAtkName, basicDisabled ? "평타 없음" : ch.basic.name);
       setHudWidth("pcAtkFill", hudEls.pcAtkFill, `${atkPct}%`);
-      setHudText("pcAtkCd", hudEls.pcAtkCd, basicDisabled ? "없음" : (pl.atkCd <= 0 ? "준비" : `${(pl.atkCd / 60).toFixed(2)}s`));
-      setHudOpacity("pcAtkOp", hudEls.pcAtkSlot, basicDisabled ? "0.45" : "1");
+      setHudText("pcAtkCd", hudEls.pcAtkCd, rbcControlledOn ? "잠김" : (basicDisabled ? "없음" : (pl.atkCd <= 0 ? "준비" : `${(pl.atkCd / 60).toFixed(2)}s`)));
+      setHudOpacity("pcAtkOp", hudEls.pcAtkSlot, rbcControlledOn ? "0.50" : (basicDisabled ? "0.45" : "1"));
 
       const ultPct = pl.ultCd <= 0 ? 100 : Math.max(0, Math.min(99, Math.round((ultDone / ultMax) * 100)));
       setHudText("pcUltName", hudEls.pcUltName, ch.ult.name);
       setHudWidth("pcUltFill", hudEls.pcUltFill, `${ultPct}%`);
-      setHudText("pcUltCd", hudEls.pcUltCd, pl.ultCd <= 0 ? "READY" : `${ultDone}/${ultMax} 처치`);
-      setHudShadow("pcUltShadow", hudEls.pcUltSlot, pl.ultCd <= 0 ? "0 0 18px rgba(251,191,36,0.45)" : "none");
+      setHudText("pcUltCd", hudEls.pcUltCd, rbcControlledOn ? "잠김" : (pl.ultCd <= 0 ? "READY" : `${ultDone}/${ultMax} 처치`));
+      setHudOpacity("pcUltOp", hudEls.pcUltSlot, rbcControlledOn ? "0.50" : "1");
+      setHudShadow("pcUltShadow", hudEls.pcUltSlot, (!rbcControlledOn && pl.ultCd <= 0) ? "0 0 18px rgba(251,191,36,0.45)" : "none");
 
       const dashMax = Math.max(1, pl.uDashMaxCd || 30);
       const dashPct = pl.uDashCd <= 0 ? 100 : Math.max(0, Math.round((1 - pl.uDashCd / dashMax) * 100));
       setHudWidth("pcDashFill", hudEls.pcDashFill, `${dashPct}%`);
-      setHudText("pcDashCd", hudEls.pcDashCd, pl.uDashCd <= 0 ? "준비" : `${(pl.uDashCd / 60).toFixed(1)}s`);
-      setHudShadow("pcDashShadow", hudEls.pcDashSlot, pl.uDashCd <= 0 ? "0 0 14px rgba(34,211,238,0.35)" : "none");
+      setHudText("pcDashCd", hudEls.pcDashCd, rbcControlledOn ? "잠김" : (pl.uDashCd <= 0 ? "준비" : `${(pl.uDashCd / 60).toFixed(1)}s`));
+      setHudOpacity("pcDashOp", hudEls.pcDashSlot, rbcControlledOn ? "0.50" : "1");
+      setHudShadow("pcDashShadow", hudEls.pcDashSlot, (!rbcControlledOn && pl.uDashCd <= 0) ? "0 0 14px rgba(34,211,238,0.35)" : "none");
 
       if (activeVote) {
         const remVote = Math.max(0, activeVote.localExpiresAt - performance.now());
@@ -5613,6 +5860,64 @@
       }
 
       // 6. Y-Sorted Actors (Monsters, Remote Players, Local Player, Indistinguishable Clones)
+      const drawRbcCaptureDisc = (x, y, tick, ang = 0, radiusScale = 1) => {
+        ctx.save();
+        ctx.translate(x, y);
+        const pulse = 1 + 0.08 * Math.sin(tick * 0.25);
+        // Back glow behind captured target
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        const rg = ctx.createRadialGradient(0, 4, 4, 0, 4, 34 * radiusScale * pulse);
+        rg.addColorStop(0, "rgba(255, 228, 230, 0.25)");
+        rg.addColorStop(0.55, "rgba(244, 63, 94, 0.55)");
+        rg.addColorStop(1, "rgba(225, 29, 72, 0)");
+        ctx.fillStyle = rg;
+        ctx.beginPath();
+        ctx.arc(0, 4, 34 * radiusScale * pulse, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // Foot lock ellipse + biconcave crimson RBC shell embracing target
+        ctx.save();
+        ctx.translate(0, 8);
+        ctx.rotate(ang);
+        ctx.fillStyle = "rgba(225, 29, 72, 0.42)";
+        ctx.strokeStyle = "#FDA4AF";
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 27 * radiusScale * pulse, 16 * radiusScale * pulse, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "rgba(136, 19, 55, 0.55)";
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 12 * radiusScale, 6.5 * radiusScale, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // 2 orbiting crimson RBC corpuscles gripping the victim
+        for (let k = 0; k < 2; k++) {
+          const oa = tick * 0.14 + k * Math.PI;
+          const ox = Math.cos(oa) * 26 * radiusScale;
+          const oy = -8 + Math.sin(oa) * 16 * radiusScale;
+          ctx.save();
+          ctx.translate(ox, oy);
+          ctx.rotate(oa + Math.PI * 0.5);
+          ctx.fillStyle = "#E11D48";
+          ctx.strokeStyle = "#FFE4E6";
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 9.5, 7, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = "#881337";
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 4, 2.5, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+        ctx.restore();
+      };
+
       const actors = [];
 
       for (const m of game.monsters) {
@@ -5631,15 +5936,9 @@
               drawNameplate(m.x, barY - 4, `💎 위례솔 마정석 (${Math.round(m.hp)}/${m.maxHp})`, "#38BDF8", true);
               return;
             }
-            if (m.rbcControlled && !isMonsterLocallyRbcControlled(m.id)) {
-              ctx.save();
-              ctx.globalCompositeOperation = "lighter";
-              ctx.strokeStyle = "#F43F5E";
-              ctx.lineWidth = 2.6;
-              ctx.beginPath();
-              ctx.ellipse(m.x, m.y + 10, (m.r || 16) + 10, 12, 0, 0, Math.PI * 2);
-              ctx.stroke();
-              ctx.restore();
+            const isLocalCapMon = isMonsterLocallyRbcControlled(m.id);
+            if (m.rbcControlled || isLocalCapMon) {
+              drawRbcCaptureDisc(m.x, m.y, game.tick, 0, Math.max(0.95, (m.r || 16) / 18));
             }
             drawMonsterHiRes(ctx, m, game.tick);
             // Monster HP bar (tracks jumping slime/wolf and rearing boss smoothly)
@@ -5678,16 +5977,9 @@
             if (rp.rbcCarry) {
               VFX_ENGINE.drawPlayerAuras(ctx, { x: rp.x, y: rp.y, rbcCarry: true }, game.tick);
             }
-            const isLocalCap = !!(pl.rbcCapture && pl.rbcCapture.kind === "player" && pl.rbcCapture.id === rp.id && pl.rbcCarryTimer > 0);
+            const isLocalCap = isPlayerLocallyRbcControlled(rp.id);
             if (rp.rbcControlled || isLocalCap) {
-              ctx.save();
-              ctx.globalCompositeOperation = "lighter";
-              ctx.strokeStyle = "#F43F5E";
-              ctx.lineWidth = 2.6;
-              ctx.beginPath();
-              ctx.ellipse(rp.x, rp.y + 10, 26, 12, 0, 0, Math.PI * 2);
-              ctx.stroke();
-              ctx.restore();
+              drawRbcCaptureDisc(rp.x, rp.y, game.tick, 0, sc);
             }
             ctx.save();
             if (rp.dodge || rp.dashing) ctx.globalAlpha = 0.58;
@@ -5713,7 +6005,7 @@
             const rLabel = st ? `[${st.badge}] ${rp.nick}` : `${rp.nick} Lv.${rp.lvl || 1}`;
             drawNameplate(rp.x, topY - 3, rLabel, st ? st.color : "#86EFAC", false);
             if (isLocalCap || rp.rbcControlled) {
-              drawNameplate(rp.x, topY - 21, isLocalCap ? "🔴 시점 조종 중" : "🔴 조종당함", "#FDA4AF", false);
+              drawNameplate(rp.x, topY - 21, isLocalCap ? "🔴 적혈구 포획 중" : "🔴 적혈구 조종당함", "#FDA4AF", false);
             }
           }
         });
@@ -5768,25 +6060,10 @@
             }
             VFX_ENGINE.drawPlayerAuras(ctx, pl, game.tick);
             if (pl.rbcControlledTimer > 0) {
-              ctx.save();
-              ctx.globalCompositeOperation = "lighter";
-              ctx.strokeStyle = "#F43F5E";
-              ctx.lineWidth = 3;
-              ctx.beginPath();
-              ctx.ellipse(pl.x, pl.y + 10, 27, 13, 0, 0, Math.PI * 2);
-              ctx.stroke();
-              ctx.restore();
+              drawRbcCaptureDisc(pl.x, pl.y, game.tick, pl.rbcDragAngle || 0, sc);
             } else if (pl.rbcCapture && pl.rbcCapture.kind === "monster" && pl.rbcCarryTimer > 0) {
               const capMon = game.monsters.find(m => m.id === pl.rbcCapture.id);
               if (capMon) {
-                ctx.save();
-                ctx.globalCompositeOperation = "lighter";
-                ctx.strokeStyle = "#F43F5E";
-                ctx.lineWidth = 2.6;
-                ctx.beginPath();
-                ctx.ellipse(capMon.x, capMon.y + 10, (capMon.r || 16) + 10, 12, 0, 0, Math.PI * 2);
-                ctx.stroke();
-                ctx.restore();
                 drawNameplate(capMon.x, capMon.y - 54, "🔴 시점 조종 중", "#FDA4AF", false);
               }
             }
@@ -5809,7 +6086,7 @@
               MODE_CLIENT.drawCarriedRelicBadge(ctx, pl.x, pl.y, pl.relicId, game.tick);
             }
             const selfLabel = pl.rbcControlledTimer > 0
-              ? `🔴 조종당함 (${pl.nick})`
+              ? (pl.rbcControlledMode === "ult" ? `🔴 순환계 적혈구 포획 (잠김)` : `🔴 적혈구 조종당함 (잠김)`)
               : (st ? `[${st.badge}] ${pl.nick}` : pl.nick);
             drawNameplate(pl.x, pl.y - (isGiraffe ? 90 : 48), selfLabel, pl.rbcControlledTimer > 0 ? "#FDA4AF" : (st ? st.color : "#FFFFFF"), false);
           }
@@ -6077,6 +6354,7 @@
       if (matchState.phase !== "open_world") return;
       if (!rp || !gameRunning || game.player.dead) return;
       const pl = game.player;
+      if (pl.rbcControlledTimer > 0 || (pl.rbcCapture && pl.rbcCarryTimer > 0)) return;
       const rx = Number.isFinite(rp.tx) ? rp.tx : (Number(rp.x) || WIRYE_MAP.SPAWN_X);
       const ry = Number.isFinite(rp.ty) ? rp.ty : (Number(rp.y) || WIRYE_MAP.SPAWN_Y);
       const offsets = [[36, 0], [-36, 0], [0, 36], [0, -36], [28, 28], [-28, -28], [0, 0]];
@@ -6180,9 +6458,11 @@
       pl.atkCd = 0; pl.ultCd = 0; pl.ultMaxCd = getUltMaxCdFrames(pl);
       pl.stunTimer = 0; pl.slowTimer = 0;
       pl.giraffeTimer = 0; pl.berserkTimer = 0; pl.trailTimer = 0; pl.trailAcc = 0;
-      pl.rbcCarryTimer = 0; pl.rbcCapture = null; pl.rbcControlledTimer = 0; pl.rbcControllerNick = ""; pl.rbcAckSeq = 0; pl.lifeSeq = 1; pl._nextHyenaCell = null; pl.bombCoreGlow = 0; pl.selfDestructRespawnReset = false;
+      pl.rbcCarryTimer = 0; pl.rbcCapture = null; pl.rbcControlledTimer = 0; pl.rbcControllerNick = ""; pl.rbcControlledMode = ""; pl.rbcControllerId = null; pl.rbcDragAngle = 0; pl.rbcAckSeq = 0; pl.lifeSeq = 1; pl._nextHyenaCell = null; pl.bombCoreGlow = 0; pl.selfDestructRespawnReset = false;
       localRbcMonGrace.clear();
       localRbcPlayerGrace.clear();
+      if (typeof releaseAllCirculatoryCarries === "function") releaseAllCirculatoryCarries(false);
+      cancelTouchControlsForLock();
       game.aim.active = false;
       pl.trailLastX = pl.x; pl.trailLastY = pl.y;
       pl.dodgeTimer = 0;
@@ -6240,6 +6520,8 @@
       closeTpMenu();
       closeModeModal();
       if (typeof releaseRbcCapture === "function") releaseRbcCapture();
+      if (typeof releaseAllCirculatoryCarries === "function") releaseAllCirculatoryCarries(true);
+      cancelTouchControlsForLock();
       gameRunning = false;
       game.codes = {};
       game.mouse.leftDown = false;
@@ -6247,6 +6529,9 @@
       if (game && game.player) {
         game.player.rbcControlledTimer = 0;
         game.player.rbcControllerNick = "";
+        game.player.rbcControlledMode = "";
+        game.player.rbcControllerId = null;
+        game.player.rbcDragAngle = 0;
         game.player._nextHyenaCell = null;
       }
       localRbcMonGrace.clear();
@@ -6267,7 +6552,7 @@
       pl.physVx = 0; pl.physVy = 0;
       pl.hp = pl.maxHp; pl.lagHpPct = 100;
       pl.stunTimer = 0; pl.slowTimer = 0;
-      pl.rbcCarryTimer = 0; pl.rbcCapture = null; pl.rbcControlledTimer = 0; pl.rbcControllerNick = ""; pl.bombCoreGlow = 0;
+      pl.rbcCarryTimer = 0; pl.rbcCapture = null; pl.rbcControlledTimer = 0; pl.rbcControllerNick = ""; pl.rbcControlledMode = ""; pl.rbcControllerId = null; pl.rbcDragAngle = 0; pl.bombCoreGlow = 0;
       if (pl.char && pl.char.id === "jeong_siwoo") {
         pl.ultCd = 0;
         pl.selfDestructRespawnReset = false;
@@ -6404,6 +6689,9 @@
       getModeSpeedMult,
       isNightHunterHiddenFromLocal,
       isMonsterLocallyRbcControlled,
+      isLocalControlsLockedByRbc,
+      getInputMode: () => inputMode,
+      setInputMode: (m) => { inputMode = m === "touch" ? "touch" : "pc"; applyInputModeUI(); },
       sendPlayerStateNow,
       setNextHyenaCell: (k) => { game.player._nextHyenaCell = k || null; },
       physics: game.physics,

@@ -1725,7 +1725,18 @@
 
     if (pl && !pl.dead) {
       let edgeColor = null;
-      if (pl.rbcControlledTimer > 0) edgeColor = "rgba(244, 63, 94, 0.52)";
+      if (pl.rbcControlledTimer > 0) {
+        const va = (0.24 + 0.08 * Math.sin(tick * 0.22)).toFixed(3);
+        const edgeGrad = ctx.createRadialGradient(
+          W * 0.5, H * 0.5, Math.min(W, H) * 0.28,
+          W * 0.5, H * 0.5, Math.max(W, H) * 0.72
+        );
+        edgeGrad.addColorStop(0, "rgba(225, 29, 72, 0)");
+        edgeGrad.addColorStop(1, `rgba(225, 29, 72, ${va})`);
+        ctx.fillStyle = edgeGrad;
+        ctx.fillRect(0, 0, W, H);
+        edgeColor = "rgba(244, 63, 94, 0.72)";
+      }
       else if (pl.rbcCapture && pl.rbcCarryTimer > 0) edgeColor = "rgba(251, 113, 133, 0.44)";
       else if (pl.berserkTimer > 0) edgeColor = "rgba(244, 63, 94, 0.34)";
       else if (pl.giraffeTimer > 0) edgeColor = "rgba(250, 204, 21, 0.28)";
@@ -1733,7 +1744,7 @@
 
       if (edgeColor) {
         ctx.strokeStyle = edgeColor;
-        ctx.lineWidth = 6 + Math.sin(tick * 0.25) * 2;
+        ctx.lineWidth = pl.rbcControlledTimer > 0 ? (8 + Math.sin(tick * 0.25) * 2.5) : (6 + Math.sin(tick * 0.25) * 2);
         ctx.strokeRect(3, 3, W - 6, H - 6);
       }
 

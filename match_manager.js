@@ -771,6 +771,56 @@ function createMatchManager(deps) {
     });
   }
 
+  function moveTargetWithSlide(target, cx, cy) {
+    if (!target) return false;
+    if (!WIRYE_MAP.isSolid(cx, cy, 8)) {
+      target.x = cx;
+      target.y = cy;
+      return true;
+    }
+    if (!WIRYE_MAP.isSolid(cx, target.y, 8)) {
+      target.x = cx;
+      return true;
+    }
+    if (!WIRYE_MAP.isSolid(target.x, cy, 8)) {
+      target.y = cy;
+      return true;
+    }
+    return false;
+  }
+
+  function releaseTargetRbc(targetClient, fromId, nowMs) {
+    const target = targetClient && targetClient.player;
+    if (!target) return;
+    const now = nowMs || nowFn();
+    target.rbcControlSeq = (target.rbcControlSeq || 0) + 1;
+    target.rbcControlledUntil = 0;
+    target.rbcControlledBy = null;
+    target.rbcControlledMode = "";
+    target.rbcReleaseHoldUntil = now + 1600;
+    target.rbcAckSeqRequired = target.rbcControlSeq;
+    target.serverTeleportUntil = now + 1600;
+    target.lastReleaseResendAt = now;
+    sendTo(targetClient.id, {
+      type: "forced_move",
+      fromId: fromId || null,
+      release: true,
+      seq: target.rbcControlSeq,
+      x: Math.round(target.x),
+      y: Math.round(target.y)
+    });
+  }
+
+  function tickRbcExpiry(nowMs) {
+    const now = nowMs || nowFn();
+    for (const c of clients.values()) {
+      const p = c && c.player;
+      if (p && p.rbcControlledUntil > 0 && p.rbcControlledUntil <= now) {
+        releaseTargetRbc(c, p.rbcControlledBy, now);
+      }
+    }
+  }
+
   function handlePlayerDrag(attackerClient, msg) {
     const attacker = attackerClient && attackerClient.player;
     if (!attacker || attacker.dead) return;
@@ -781,7 +831,8 @@ function createMatchManager(deps) {
     if (!target || target.dead) return;
     if (isSameTeam(attacker, target)) return;
     const now = nowFn();
-    if (isPvpProtected(target.x, target.y, target, now)) return;
+    const alreadyHeldByAttacker = target.rbcControlledBy === attackerClient.id && target.rbcControlledUntil > now;
+    if (!alreadyHeldByAttacker && isPvpProtected(target.x, target.y, target, now)) return;
 
     const tx = Number(msg.x);
     const ty = Number(msg.y);
@@ -794,19 +845,20 @@ function createMatchManager(deps) {
           x: Math.max(20, Math.min(WIRYE_MAP.WORLD_W - 20, tx)),
           y: Math.max(20, Math.min(WIRYE_MAP.WORLD_H - 20, ty))
         };
-    const lockMs = Math.max(0, Math.min(1500, Number(msg.lockMs) || 900));
-    if (!WIRYE_MAP.isSolid(clamped.x, clamped.y, 8)) {
-      target.x = clamped.x;
-      target.y = clamped.y;
+    const lockMs = Math.max(250, Math.min(1800, Number(msg.lockMs) || 1100));
+    if (!(match.phase === "open_world" && WIRYE_MAP.isSafeZone(clamped.x, clamped.y))) {
+      moveTargetWithSlide(target, clamped.x, clamped.y);
     }
     if (typeof msg.dir === "string") target.dir = msg.dir;
     if (typeof msg.lastFlipX === "boolean") target.lastFlipX = msg.lastFlipX;
     if (typeof msg.moving === "boolean") target.moving = msg.moving;
+    target.rbcControlledMode = msg.mode === "ult" ? "ult" : "basic";
     target.rbcControlSeq = (target.rbcControlSeq || 0) + 1;
-    target.serverTeleportUntil = now + Math.max(1200, lockMs + 600);
+    target.serverTeleportUntil = now + Math.max(1600, lockMs + 700);
     target.rbcControlledUntil = now + lockMs;
     target.rbcControlledBy = attackerClient.id;
     target.rbcReleaseHoldUntil = 0;
+    target.lastForceResendAt = now;
     target.lastHitBy = { id: attackerClient.id, nick: attacker.nick, team: attacker.team, at: now };
     sendTo(targetClient.id, {
       type: "forced_move",
@@ -818,6 +870,7 @@ function createMatchManager(deps) {
       lastFlipX: target.lastFlipX,
       moving: target.moving,
       lockMs,
+      mode: target.rbcControlledMode,
       seq: target.rbcControlSeq
     });
   }
@@ -835,25 +888,11 @@ function createMatchManager(deps) {
         const clamped = (match.phase === "active" && match.arena)
           ? GAME_MODES.clampToArena(match.arena, rx, ry, 12)
           : { x: Math.max(20, Math.min(WIRYE_MAP.WORLD_W - 20, rx)), y: Math.max(20, Math.min(WIRYE_MAP.WORLD_H - 20, ry)) };
-        if (!WIRYE_MAP.isSolid(clamped.x, clamped.y, 8)) {
-          target.x = clamped.x;
-          target.y = clamped.y;
+        if (!(match.phase === "open_world" && WIRYE_MAP.isSafeZone(clamped.x, clamped.y))) {
+          moveTargetWithSlide(target, clamped.x, clamped.y);
         }
       }
-      target.rbcControlSeq = (target.rbcControlSeq || 0) + 1;
-      target.rbcControlledUntil = 0;
-      target.rbcControlledBy = null;
-      target.rbcReleaseHoldUntil = now + 950;
-      target.rbcAckSeqRequired = target.rbcControlSeq;
-      target.serverTeleportUntil = now + 1200;
-      sendTo(targetClient.id, {
-        type: "forced_move",
-        fromId: attackerClient.id,
-        release: true,
-        seq: target.rbcControlSeq,
-        x: Math.round(target.x),
-        y: Math.round(target.y)
-      });
+      releaseTargetRbc(targetClient, attackerClient.id, now);
     }
   }
 
@@ -886,22 +925,10 @@ function createMatchManager(deps) {
     victim.hp = 0;
     victim.rbcControlledUntil = 0;
     victim.rbcControlledBy = null;
+    victim.rbcControlledMode = "";
     for (const c of clients.values()) {
       if (c.player && c.player.rbcControlledBy === victimClient.id) {
-        c.player.rbcControlSeq = (c.player.rbcControlSeq || 0) + 1;
-        c.player.rbcControlledUntil = 0;
-        c.player.rbcControlledBy = null;
-        c.player.rbcReleaseHoldUntil = now + 950;
-        c.player.rbcAckSeqRequired = c.player.rbcControlSeq;
-        c.player.serverTeleportUntil = now + 1200;
-        sendTo(c.id, {
-          type: "forced_move",
-          fromId: victimClient.id,
-          release: true,
-          seq: c.player.rbcControlSeq,
-          x: Math.round(c.player.x),
-          y: Math.round(c.player.y)
-        });
+        releaseTargetRbc(c, victimClient.id, now);
       }
     }
 
@@ -1232,20 +1259,7 @@ function createMatchManager(deps) {
     const nowLeave = nowFn();
     for (const c of clients.values()) {
       if (c.player && c.player.rbcControlledBy === clientId) {
-        c.player.rbcControlSeq = (c.player.rbcControlSeq || 0) + 1;
-        c.player.rbcControlledUntil = 0;
-        c.player.rbcControlledBy = null;
-        c.player.rbcReleaseHoldUntil = nowLeave + 950;
-        c.player.rbcAckSeqRequired = c.player.rbcControlSeq;
-        c.player.serverTeleportUntil = nowLeave + 1200;
-        sendTo(c.id, {
-          type: "forced_move",
-          fromId: clientId,
-          release: true,
-          seq: c.player.rbcControlSeq,
-          x: Math.round(c.player.x),
-          y: Math.round(c.player.y)
-        });
+        releaseTargetRbc(c, clientId, nowLeave);
       }
     }
     if (match.phase === "open_world") return;
@@ -1330,19 +1344,7 @@ function createMatchManager(deps) {
     }
 
     if (p.rbcControlledUntil > 0 && p.rbcControlledUntil <= now) {
-      p.rbcControlledUntil = 0;
-      p.rbcControlledBy = null;
-      p.rbcControlSeq = (p.rbcControlSeq || 0) + 1;
-      p.rbcReleaseHoldUntil = now + 950;
-      p.rbcAckSeqRequired = p.rbcControlSeq;
-      p.serverTeleportUntil = now + 1200;
-      sendTo(client.id, {
-        type: "forced_move",
-        release: true,
-        seq: p.rbcControlSeq,
-        x: Math.round(p.x),
-        y: Math.round(p.y)
-      });
+      releaseTargetRbc(client, p.rbcControlledBy, now);
     }
 
     const ackSeq = Number(msg.rbcAckSeq) || 0;
@@ -1351,6 +1353,37 @@ function createMatchManager(deps) {
     }
     const isControlled = p.rbcControlledUntil > now;
     const awaitingReleaseAck = (p.rbcReleaseHoldUntil > now) && (ackSeq < (p.rbcAckSeqRequired || 0));
+
+    if (isControlled) {
+      const msgX = Number(msg.x) || 0;
+      const msgY = Number(msg.y) || 0;
+      if ((ackSeq < (p.rbcControlSeq || 0) || Math.hypot(msgX - p.x, msgY - p.y) > 36) && now - (p.lastForceResendAt || 0) >= 120) {
+        p.lastForceResendAt = now;
+        sendTo(client.id, {
+          type: "forced_move",
+          fromId: p.rbcControlledBy,
+          x: Math.round(p.x),
+          y: Math.round(p.y),
+          dir: p.dir,
+          lastFlipX: p.lastFlipX,
+          moving: p.moving,
+          lockMs: Math.max(250, p.rbcControlledUntil - now),
+          mode: p.rbcControlledMode || "basic",
+          seq: p.rbcControlSeq || 1
+        });
+      }
+    } else if (awaitingReleaseAck) {
+      if (now - (p.lastReleaseResendAt || 0) >= 160) {
+        p.lastReleaseResendAt = now;
+        sendTo(client.id, {
+          type: "forced_move",
+          release: true,
+          seq: p.rbcAckSeqRequired || p.rbcControlSeq || 1,
+          x: Math.round(p.x),
+          y: Math.round(p.y)
+        });
+      }
+    }
 
     const msgLifeSeq = typeof msg.lifeSeq === "number" ? msg.lifeSeq : null;
     const staleLife = msgLifeSeq !== null && msgLifeSeq !== (p.lifeSeq || 1);
@@ -1873,6 +1906,7 @@ function createMatchManager(deps) {
     handlePlayerHit,
     handlePlayerDrag,
     handlePlayerDragRelease,
+    tickRbcExpiry,
     handlePlayerDeath,
     handleHealAlly,
     onMonsterDamaged,
