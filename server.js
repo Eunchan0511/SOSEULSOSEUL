@@ -161,7 +161,7 @@ function getInWorldCount() {
   return n;
 }
 
-function isTooCloseToMonster(mx, my, minDist = 340) {
+function isTooCloseToMonster(mx, my, minDist = 180) {
   const minSq = minDist * minDist;
   for (const m of monsters.values()) {
     const dx = m.x - mx, dy = m.y - my;
@@ -247,9 +247,9 @@ function ensureMonsters() {
   for (const c of clients.values()) {
     if (c.player && !c.player.dead) living.push(c.player);
   }
-  const nearTarget = living.length <= 1 ? 5 : living.length <= 3 ? 3 : 2;
+  const nearTarget = living.length <= 1 ? 8 : living.length <= 3 ? 5 : 3;
 
-  if (living.length > 0 && monsters.size > 16) {
+  if (living.length > 0 && monsters.size > 24) {
     for (const [id, m] of monsters) {
       if (m.kind === "boss") continue;
       let nearestSq = Infinity;
@@ -258,14 +258,14 @@ function ensureMonsters() {
         const dSq = dx * dx + dy * dy;
         if (dSq < nearestSq) nearestSq = dSq;
       }
-      if (nearestSq > 2400 * 2400) {
+      if (nearestSq > 1500 * 1500) {
         monsters.delete(id);
-        if (monsters.size <= 16) break;
+        if (monsters.size <= 24) break;
       }
     }
   }
 
-  const multiCap = 13 + living.length * nearTarget;
+  const multiCap = 19 + living.length * nearTarget;
   if (living.length >= 2 && monsters.size > multiCap) {
     for (const [id, m] of monsters) {
       if (m.kind === "boss") continue;
@@ -275,7 +275,7 @@ function ensureMonsters() {
         const dSq = dx * dx + dy * dy;
         if (dSq < nearestSq) nearestSq = dSq;
       }
-      if (nearestSq > 2000 * 2000) {
+      if (nearestSq > 1250 * 1250) {
         monsters.delete(id);
         if (monsters.size <= multiCap) break;
       }
@@ -290,13 +290,13 @@ function ensureMonsters() {
   }
 
   let tries = 0;
-  while (normalCount < 12 && tries++ < 180) {
+  while (normalCount < 18 && tries++ < 260) {
     const pt = spawnPoints[Math.floor(Math.random() * spawnPoints.length)];
     if (!pt) break;
-    const mx = pt.x + (Math.random() - 0.5) * 40;
-    const my = pt.y + (Math.random() - 0.5) * 40;
+    const mx = pt.x + (Math.random() - 0.5) * 32;
+    const my = pt.y + (Math.random() - 0.5) * 32;
     if (WIRYE_MAP.isSolid(mx, my, 20) || WIRYE_MAP.isSafeZone(mx, my)) continue;
-    if (isTooCloseToMonster(mx, my, 340)) continue;
+    if (isTooCloseToMonster(mx, my, 180)) continue;
     spawnNormalMonsterAt(mx, my);
     normalCount++;
   }
@@ -305,12 +305,12 @@ function ensureMonsters() {
     let nearCount = 0;
     for (const m of monsters.values()) {
       if (m.kind === "boss") continue;
-      if (Math.hypot(m.x - p.x, m.y - p.y) <= 1750) nearCount++;
+      if (Math.hypot(m.x - p.x, m.y - p.y) <= 980) nearCount++;
     }
     let playerTries = 0;
-    while (nearCount < nearTarget && monsters.size < 28 && playerTries++ < 24) {
-      const pt = WIRYE_MAP.findSpawnNear(p.x, p.y, 600, 1500, 22);
-      if (!pt || isTooCloseToMonster(pt.x, pt.y, 340)) continue;
+    while (nearCount < nearTarget && monsters.size < 42 && playerTries++ < 32) {
+      const pt = WIRYE_MAP.findSpawnNear(p.x, p.y, 320, 820, 22);
+      if (!pt || isTooCloseToMonster(pt.x, pt.y, 180)) continue;
       spawnNormalMonsterAt(pt.x, pt.y);
       nearCount++;
     }
@@ -822,6 +822,67 @@ server.on("upgrade", (req, socket) => {
             ky: Number(msg.ky) || 0,
             by: id,
             byNick: client.player.nick
+          });
+        } else if (msg.type === "interact_object" && client.player) {
+          const targetKind = String(msg.targetKind || "");
+          const targetId = String(msg.targetId || "");
+          const action = String(msg.action || "");
+          const ix = Number(msg.x) || client.player.x;
+          const iy = Number(msg.y) || client.player.y;
+          const cdMs = Math.max(1500, Math.min(30000, Number(msg.cdMs) || 10000));
+          const text = String(msg.text || "").slice(0, 60);
+          const color = String(msg.color || "#38BDF8").slice(0, 24);
+
+          if (targetKind === "prop" && action === "barrel") {
+            const prop = WIRYE_MAP.getPropById ? WIRYE_MAP.getPropById(targetId) : null;
+            if (prop && (prop.cdUntil || 0) > Date.now()) return;
+            if (WIRYE_MAP.setPropCooldown) WIRYE_MAP.setPropCooldown(targetId, cdMs);
+            // Barrel AoE damage to nearby monsters
+            for (const m of Array.from(monsters.values())) {
+              if (m.stationary) continue;
+              const d = Math.hypot(m.x - ix, m.y - iy);
+              if (d <= 220) {
+                const dmg = 260;
+                m.hp -= dmg;
+                const ang = Math.atan2(m.y - iy, m.x - ix);
+                m.vx = Math.cos(ang) * 10;
+                m.vy = Math.sin(ang) * 10;
+                m.stun = Math.max(m.stun || 0, 18);
+                if (m.hp <= 0) {
+                  monsters.delete(m.id);
+                  broadcast({
+                    type: "monster_killed",
+                    mid: m.id,
+                    kind: m.kind,
+                    name: m.name,
+                    xp: m.xp,
+                    killerId: id,
+                    killerNick: client.player.nick,
+                    x: m.x,
+                    y: m.y
+                  });
+                  matchManager.onMonsterKilled(m, client);
+                } else {
+                  broadcast({ type: "monster_fx", mid: m.id, dmg, x: m.x, y: m.y, color: "#F97316", by: id });
+                }
+              }
+            }
+          } else if (targetKind === "prop" && WIRYE_MAP.setPropCooldown) {
+            WIRYE_MAP.setPropCooldown(targetId, cdMs);
+          }
+
+          broadcast({
+            type: "interact_fx",
+            cid: id,
+            nick: client.player.nick,
+            targetKind,
+            targetId,
+            action,
+            x: ix,
+            y: iy,
+            text,
+            color,
+            cdMs
           });
         } else if (msg.type === "hit_monster" && client.player) {
           if (client.player.rbcControlledUntil > Date.now()) return;

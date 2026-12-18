@@ -8,11 +8,11 @@
 (function (global) {
   "use strict";
 
-  const MAP_SCALE = 0.675; // 21600 / 32000 (~2/3 축소)
-  const WORLD_W = 21600;
-  const WORLD_H = 21600;
-  const CELL = 1024;
-  const GRID_N = 22; // 22 * 1024 = 22528 >= 21600
+  const MAP_SCALE = 0.302; // 9660 / 32000 (기존 21600x21600 대비 면적 정확히 1/5 축소)
+  const WORLD_W = 9660;
+  const WORLD_H = 9660;
+  const CELL = 512;
+  const GRID_N = 19; // 19 * 512 = 9728 >= 9660
   const sc = (v) => Math.round(v * MAP_SCALE);
 
   // '학' 위례솔중학교 운동장(좌하단) & '중' 위례 중앙광장 바닥분수(상중앙)
@@ -46,7 +46,7 @@
 
   function addRoad(pts, width, sixLane) {
     const scaledPts = pts.map(([x, y]) => [sc(x), sc(y)]);
-    const scaledW = Math.max(54, Math.round(width * 0.78));
+    const scaledW = Math.max(38, Math.round(width * 0.44));
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
     for (const [x, y] of scaledPts) {
       if (x < minX) minX = x;
@@ -108,7 +108,7 @@
   }
 
   function addTree(x, y, r) {
-    const rad = Math.max(18, Math.round((r || 22) * 0.85));
+    const rad = Math.max(12, Math.round((r || 22) * 0.55));
     const t = { x: sc(x), y: sc(y), r: rad, stamp: 0 };
     TREES.push(t);
     insertRectToGrid(treeGrid, t, t.x - rad * 2, t.y - rad * 2, rad * 4, rad * 4);
@@ -239,31 +239,31 @@
   // ===========================================================================
   const COVER_EXCLUSIONS = [
     // 위례솔중학교 안전 거점 & 중앙광장 보스 분수/스폰
-    { x: SPAWN_X, y: SPAWN_Y, r: 235 },
-    { x: BOSS_X, y: BOSS_Y, r: 270 },
-    { x: BOSS_X, y: BOSS_Y + 290, r: 155 },
+    { x: SPAWN_X, y: SPAWN_Y, r: 136 },
+    { x: BOSS_X, y: BOSS_Y, r: 157 },
+    { x: BOSS_X, y: BOSS_Y + 290, r: 90 },
     // 중앙광장 레이드전 스폰 & 마물 거점
-    { x: 11980, y: 7358, r: 155 }, { x: 13400, y: 7358, r: 155 },
-    { x: 12690, y: 6581, r: 125 }, { x: 12690, y: 7965, r: 125 },
-    { x: 12184, y: 6851, r: 125 }, { x: 13196, y: 6851, r: 125 },
-    { x: 12184, y: 7864, r: 125 }, { x: 13196, y: 7864, r: 125 },
+    { x: 5358, y: 3291, r: 90 }, { x: 5993, y: 3291, r: 90 },
+    { x: 5675, y: 2943, r: 72 }, { x: 5675, y: 3562, r: 72 },
+    { x: 5449, y: 3064, r: 72 }, { x: 5902, y: 3064, r: 72 },
+    { x: 5449, y: 3517, r: 72 }, { x: 5902, y: 3517, r: 72 },
     // 위례솔 마정석 공성전 스폰, 마정석 & 제어기
-    { x: 4867, y: 18772, r: 225 }, { x: 4867, y: 18374, r: 145 },
-    { x: 5549, y: 18772, r: 145 }, { x: 4867, y: 19440, r: 145 },
-    { x: 4205, y: 18826, r: 155 }, { x: 5366, y: 18461, r: 155 },
-    { x: 5468, y: 19271, r: 135 }, { x: 4320, y: 19305, r: 135 },
+    { x: 2177, y: 8395, r: 130 }, { x: 2177, y: 8217, r: 84 },
+    { x: 2482, y: 8395, r: 84 }, { x: 2177, y: 8694, r: 84 },
+    { x: 1881, y: 8419, r: 90 }, { x: 2400, y: 8256, r: 90 },
+    { x: 2445, y: 8618, r: 78 }, { x: 1932, y: 8634, r: 78 },
     // 성좌 유물 밀수전 본진, 스폰 & 유물 거점
-    { x: 12690, y: 11779, r: 205 }, { x: 12690, y: 10091, r: 205 },
-    { x: 12690, y: 10935, r: 135 }, { x: 11981, y: 10935, r: 125 },
-    { x: 13399, y: 10935, r: 125 }, { x: 12116, y: 10226, r: 125 },
-    { x: 13264, y: 10226, r: 125 }, { x: 12116, y: 11610, r: 125 },
-    { x: 13264, y: 11610, r: 125 },
+    { x: 5675, y: 5268, r: 119 }, { x: 5675, y: 4513, r: 119 },
+    { x: 5675, y: 4890, r: 78 }, { x: 5358, y: 4890, r: 72 },
+    { x: 5992, y: 4890, r: 72 }, { x: 5419, y: 4573, r: 72 },
+    { x: 5932, y: 4573, r: 72 }, { x: 5419, y: 5192, r: 72 },
+    { x: 5932, y: 5192, r: 72 },
     // 밤의 축제 추격전 스폰 & 옥수수 거점
-    { x: 5653, y: 11934, r: 155 }, { x: 4354, y: 11475, r: 155 },
-    { x: 5653, y: 10766, r: 155 }, { x: 6345, y: 11441, r: 155 },
-    { x: 5400, y: 12386, r: 155 }, { x: 4523, y: 11509, r: 125 },
-    { x: 4961, y: 11981, r: 125 }, { x: 6176, y: 11894, r: 125 },
-    { x: 6311, y: 11374, r: 125 }
+    { x: 2528, y: 5337, r: 90 }, { x: 1947, y: 5132, r: 90 },
+    { x: 2528, y: 4815, r: 90 }, { x: 2838, y: 5117, r: 90 },
+    { x: 2415, y: 5539, r: 90 }, { x: 2023, y: 5147, r: 72 },
+    { x: 2219, y: 5358, r: 72 }, { x: 2762, y: 5319, r: 72 },
+    { x: 2822, y: 5087, r: 72 }
   ];
 
   const COVER_STYLES = {
@@ -273,12 +273,12 @@
     cover_hedge: { roof: "#15803D", wall: "#64748B" }
   };
 
-  function canPlaceCover(x, y, w, h, clearance = 88) {
+  function canPlaceCover(x, y, w, h, clearance = 52) {
     if (x < 120 || y < 120 || x + w > WORLD_W - 120 || y + h > WORLD_H - 120) return false;
     // 창곡천 수역 & 호수공원 연못 수역 제외
     if (x < sc(25600) && x + w > sc(11500) && y < sc(6500) && y + h > sc(4950)) return false;
     const cx = x + w * 0.5, cy = y + h * 0.5;
-    if (Math.hypot((cx - sc(14800)) / 920, (cy - sc(22600)) / 420) < 1.12) return false;
+    if (Math.hypot((cx - sc(14800)) / 412, (cy - sc(22600)) / 188) < 1.12) return false;
 
     for (let i = 0; i < COVER_EXCLUSIONS.length; i++) {
       const ex = COVER_EXCLUSIONS[i];
@@ -308,13 +308,13 @@
     return true;
   }
 
-  function addCover(x, y, w, h, style = "cover_wall", clearance = 88) {
+  function addCover(x, y, w, h, style = "cover_wall", clearance = 52) {
     if (!canPlaceCover(x, y, w, h, clearance)) return null;
     const pal = COVER_STYLES[style] || COVER_STYLES.cover_wall;
     return addBldRaw(x, y, w, h, pal.roof, pal.wall, style, "");
   }
 
-  function addCoverL(x, y, flipX, flipY, style = "cover_wall", clearance = 88) {
+  function addCoverL(x, y, flipX, flipY, style = "cover_wall", clearance = 52) {
     if (!canPlaceCover(x, y, 92, 84, clearance)) return false;
     const pal = COVER_STYLES[style] || COVER_STYLES.cover_wall;
     const hx = x;
@@ -1702,6 +1702,7 @@
 
   function drawDynamicOverlays(ctx, camX, camY, viewW, viewH, tick, opts) {
     const vx = camX - 40, vy = camY - 40, vw = viewW + 80, vh = viewH + 80;
+    drawInteractProps(ctx, vx, vy, vw, vh, tick);
     if (damagedBuildings.size > 0) {
       for (const b of damagedBuildings) {
         if (b.destroyed || b.hp >= b.maxHp) continue;
@@ -2049,11 +2050,11 @@
   }
 
   function isSafeZone(wx, wy) {
-    return Math.hypot(wx - SPAWN_X, wy - SPAWN_Y) <= 320;
+    return Math.hypot(wx - SPAWN_X, wy - SPAWN_Y) <= 190;
   }
 
   function getZoneName(wx, wy) {
-    if (Math.hypot(wx - SPAWN_X, wy - SPAWN_Y) <= 680) return "위례솔중학교 (안전 거점)";
+    if (Math.hypot(wx - SPAWN_X, wy - SPAWN_Y) <= 340) return "위례솔중학교 (안전 거점)";
     const lx = wx / MAP_SCALE;
     const ly = wy / MAP_SCALE;
     if (lx >= 17400 && lx <= 20200 && ly >= 8950 && ly <= 12450) return "위례 중앙광장 (보스 구역)";
@@ -2180,14 +2181,14 @@
 
   function findSpawnNear(cx, cy, minDist, maxDist, rad) {
     const r = rad || 22;
-    const lo = minDist || 420;
-    const hi = maxDist || 1250;
-    for (let i = 0; i < 24; i++) {
+    const lo = minDist || 240;
+    const hi = maxDist || 720;
+    for (let i = 0; i < 28; i++) {
       const ang = Math.random() * Math.PI * 2;
       const dist = lo + Math.random() * (hi - lo);
       const x = Math.round(cx + Math.cos(ang) * dist);
       const y = Math.round(cy + Math.sin(ang) * dist);
-      if (x < 80 || x > WORLD_W - 80 || y < 80 || y > WORLD_H - 80) continue;
+      if (x < 60 || x > WORLD_W - 60 || y < 60 || y > WORLD_H - 60) continue;
       if (isSafeZone(x, y)) continue;
       if (!isSolid(x, y, r)) return { x, y };
     }
@@ -2196,20 +2197,208 @@
 
   function getMonsterSpawnPoints() {
     const pts = [];
-    for (let y = 1000; y <= WORLD_H - 1000; y += 1800) {
-      for (let x = 1000; x <= WORLD_W - 1000; x += 1800) {
-        if (Math.hypot(x - SPAWN_X, y - SPAWN_Y) < 800) continue;
-        if (!isSolid(x, y, 28)) pts.push({ x, y });
+    for (let y = 480; y <= WORLD_H - 480; y += 760) {
+      for (let x = 480; x <= WORLD_W - 480; x += 760) {
+        if (Math.hypot(x - SPAWN_X, y - SPAWN_Y) < 380) continue;
+        if (!isSolid(x, y, 24)) pts.push({ x, y });
       }
     }
-    // 트랜짓몰 & 휴먼링 & 주요 간선도로 거점 추가
-    for (let y = 2600; y <= 13500; y += 1100) {
-      if (!isSolid(BOSS_X, y, 28)) pts.push({ x: BOSS_X, y });
+    // 트랜짓몰 & 휴먼링 & 주요 간선도로 거점 추가 (축소 맵 기준)
+    for (let y = 1150; y <= 6050; y += 500) {
+      if (!isSolid(BOSS_X, y, 24)) pts.push({ x: BOSS_X, y });
     }
-    for (let x = 7800; x <= 15500; x += 1250) {
-      if (!isSolid(x, sc(22600), 28)) pts.push({ x, y: sc(22600) });
+    for (let x = 3450; x <= 6950; x += 560) {
+      if (!isSolid(x, sc(22600), 24)) pts.push({ x, y: sc(22600) });
     }
     return pts;
+  }
+
+
+  // =============================================================================
+  // INTERACTIVE PROPS & BUILDING INTERACTIONS (붕괴 외 건물·사물 상호작용)
+  // =============================================================================
+  const INTERACT_PROPS = [];
+  function addInteractProp(id, kind, x, y, label, icon, color, cdMs, extra) {
+    // Ensure prop is not buried inside a solid building
+    let px = Math.round(x), py = Math.round(y);
+    if (isSolid(px, py, 16)) {
+      const dirs = [[0,42],[42,0],[0,-42],[-42,0],[42,42],[-42,-42],[42,-42],[-42,42],[0,84],[84,0]];
+      for (const [dx, dy] of dirs) {
+        if (!isSolid(px + dx, py + dy, 16)) { px += dx; py += dy; break; }
+      }
+    }
+    INTERACT_PROPS.push(Object.assign({
+      id, kind, x: px, y: py, r: 22, label, icon, color, cdMs: cdMs || 10000, cdUntil: 0
+    }, extra || {}));
+  }
+
+  // 주요 거점 인터랙티브 사물 배치
+  // 1) 자판기 (HP 회복 + 이속 증가)
+  addInteractProp("prop_vend_school", "vending", SPAWN_X + 115, SPAWN_Y - 55, "자판기 (HP+260·이속↑)", "🥤", "#38BDF8", 12000);
+  addInteractProp("prop_vend_plaza", "vending", BOSS_X - 180, BOSS_Y + 140, "자판기 (HP+260·이속↑)", "🥤", "#38BDF8", 12000);
+  addInteractProp("prop_vend_starfield", "vending", sc(8375) + 170, sc(16850) + 120, "자판기 (HP+260·이속↑)", "🥤", "#38BDF8", 12000);
+  addInteractProp("prop_vend_transit", "vending", BOSS_X + 150, sc(16500), "자판기 (HP+260·이속↑)", "🥤", "#38BDF8", 12000);
+
+  // 2) 바닥분수 / 식수대 (HP 50% 회복 + 디버프 정화)
+  addInteractProp("prop_fountain_plaza", "fountain", BOSS_X, BOSS_Y + 110, "바닥분수 정화 (HP+50%)", "⛲", "#22D3EE", 14000);
+  addInteractProp("prop_fountain_lake", "fountain", sc(14800), sc(22600) - 210, "호수 식수대 (HP+50%)", "⛲", "#22D3EE", 14000);
+  addInteractProp("prop_fountain_school", "fountain", SPAWN_X - 105, SPAWN_Y + 75, "학교 식수대 (HP+50%)", "⛲", "#22D3EE", 14000);
+
+  // 3) 마력 점프패드 (바라보는 방향으로 초고속 도약)
+  addInteractProp("prop_jump_school", "jumppad", SPAWN_X + 160, SPAWN_Y - 160, "마력 점프패드 (초고속 도약)", "🌀", "#A855F7", 4000);
+  addInteractProp("prop_jump_transit_n", "jumppad", BOSS_X - 130, sc(13600), "마력 점프패드 (초고속 도약)", "🌀", "#A855F7", 4000);
+  addInteractProp("prop_jump_transit_s", "jumppad", BOSS_X + 130, sc(19600), "마력 점프패드 (초고속 도약)", "🌀", "#A855F7", 4000);
+  addInteractProp("prop_jump_starfield", "jumppad", sc(8375) + 210, sc(16850) - 140, "마력 점프패드 (초고속 도약)", "🌀", "#A855F7", 4000);
+
+  // 4) 위례 순환버스 정류장 (주요 거점 빠른 이동)
+  addInteractProp("prop_bus_school", "busstop", SPAWN_X - 140, SPAWN_Y - 120, "순환버스 → 중앙광장", "🚌", "#FACC15", 10000, { destX: BOSS_X - 160, destY: BOSS_Y + 210, destName: "위례 중앙광장" });
+  addInteractProp("prop_bus_plaza", "busstop", BOSS_X + 210, BOSS_Y + 190, "순환버스 → 스타필드시티", "🚌", "#FACC15", 10000, { destX: sc(8375) + 190, destY: sc(16850) + 160, destName: "스타필드시티" });
+  addInteractProp("prop_bus_starfield", "busstop", sc(8375) - 180, sc(16850) + 180, "순환버스 → 위례솔중학교", "🚌", "#FACC15", 10000, { destX: SPAWN_X, destY: SPAWN_Y, destName: "위례솔중학교" });
+
+  // 5) 마력 폭약통 (상호작용 시 폭발 → 주변 몹 260 광역 피해 + 넉백)
+  addInteractProp("prop_barrel_plaza_w", "barrel", BOSS_X - 240, BOSS_Y - 120, "마력 폭약통 폭파 (주변 260 피해)", "🛢️", "#F97316", 25000);
+  addInteractProp("prop_barrel_plaza_e", "barrel", BOSS_X + 240, BOSS_Y - 120, "마력 폭약통 폭파 (주변 260 피해)", "🛢️", "#F97316", 25000);
+  addInteractProp("prop_barrel_transit", "barrel", BOSS_X, sc(15800), "마력 폭약통 폭파 (주변 260 피해)", "🛢️", "#F97316", 25000);
+  addInteractProp("prop_barrel_starfield", "barrel", sc(8375) + 80, sc(16850) - 220, "마력 폭약통 폭파 (주변 260 피해)", "🛢️", "#F97316", 25000);
+  addInteractProp("prop_barrel_lake", "barrel", sc(14800) + 220, sc(22600) + 180, "마력 폭약통 폭파 (주변 260 피해)", "🛢️", "#F97316", 25000);
+
+  function getBuildingInteraction(b) {
+    if (!b || b.destroyed) return null;
+    switch (b.style) {
+      case "school":
+        return { action: "school_heal", icon: "🏫", label: "양호실 응급처치 (HP+45%)", color: "#4ADE80", cdMs: 12000 };
+      case "starfield":
+        return { action: "starfield_buff", icon: "🛍️", label: "스타필드 보급 (공격·이속↑)", color: "#F59E0B", cdMs: 18000 };
+      case "station":
+        return { action: "station_warp", icon: "🚇", label: "급행 워프 (중앙광장 이동)", color: "#38BDF8", cdMs: 10000 };
+      case "terrace_left":
+      case "terrace_right":
+        return { action: "cafe_drink", icon: "☕", label: "카페·편의점 드링크 (HP+220·이속↑)", color: "#FB923C", cdMs: 12000 };
+      case "cover_crate":
+        return { action: "crate_loot", icon: "📦", label: "보급 상자 수색 (랜덤 버프/회복)", color: "#FBBF24", cdMs: 15000 };
+      case "cover_hedge":
+        return { action: "hedge_hide", icon: "🌿", label: "수풀 은신 (4초 은신·이속↑)", color: "#22C55E", cdMs: 10000 };
+      case "cover_wall":
+      case "cover_iron":
+        return { action: "cover_vault", icon: "⚡", label: "엄폐 반동 (대쉬 쿨 초기화)", color: "#60A5FA", cdMs: 8000 };
+      default:
+        return { action: "apt_supply", icon: "🚪", label: "단지 보급함 (HP+160·어그로 해제)", color: "#94A3B8", cdMs: 15000 };
+    }
+  }
+
+  function getPropById(id) {
+    for (let i = 0; i < INTERACT_PROPS.length; i++) {
+      if (INTERACT_PROPS[i].id === id) return INTERACT_PROPS[i];
+    }
+    return null;
+  }
+
+  function setPropCooldown(id, cdMs) {
+    const p = getPropById(id);
+    if (p) p.cdUntil = Date.now() + (cdMs || p.cdMs || 10000);
+  }
+
+  function queryNearestInteractable(wx, wy, maxDist) {
+    const limit = maxDist || 96;
+    let best = null;
+    let bestDist = limit;
+    const now = Date.now();
+
+    // 1) Interactive props first (higher priority)
+    for (let i = 0; i < INTERACT_PROPS.length; i++) {
+      const p = INTERACT_PROPS[i];
+      const d = Math.hypot(wx - p.x, wy - p.y);
+      if (d < bestDist) {
+        bestDist = d;
+        best = {
+          targetKind: "prop",
+          targetId: p.id,
+          action: p.kind,
+          x: p.x,
+          y: p.y,
+          icon: p.icon,
+          label: p.label,
+          color: p.color,
+          cdMs: p.cdMs,
+          cdRemainMs: Math.max(0, (p.cdUntil || 0) - now),
+          prop: p
+        };
+      }
+    }
+
+    // 2) Nearby intact buildings & covers
+    const blds = queryBuildingsInCircle(wx, wy, limit + 40);
+    for (let i = 0; i < blds.length; i++) {
+      const b = blds[i];
+      if (b.destroyed) continue;
+      const cx = Math.max(b.x, Math.min(wx, b.x + b.w));
+      const cy = Math.max(b.y, Math.min(wy, b.y + b.h));
+      const d = Math.hypot(wx - cx, wy - cy);
+      if (d < bestDist) {
+        const info = getBuildingInteraction(b);
+        if (!info) continue;
+        bestDist = d;
+        best = {
+          targetKind: "building",
+          targetId: String(b.id),
+          action: info.action,
+          x: cx,
+          y: cy,
+          bx: b.x + b.w * 0.5,
+          by: b.y,
+          icon: info.icon,
+          label: info.label,
+          color: info.color,
+          cdMs: info.cdMs,
+          cdRemainMs: Math.max(0, (b._interactCdUntil || 0) - now),
+          building: b
+        };
+      }
+    }
+    return best;
+  }
+
+  function drawInteractProps(ctx, vx, vy, vw, vh, tick) {
+    const now = Date.now();
+    const pulse = 0.5 + 0.5 * Math.sin((tick || 0) * 0.08);
+    ctx.save();
+    for (let i = 0; i < INTERACT_PROPS.length; i++) {
+      const p = INTERACT_PROPS[i];
+      if (p.x + 40 < vx || p.x - 40 > vx + vw || p.y + 40 < vy || p.y - 40 > vy + vh) continue;
+      const onCd = (p.cdUntil || 0) > now;
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.globalAlpha = onCd ? 0.38 : 1;
+
+      // Ground halo
+      ctx.beginPath();
+      ctx.arc(0, 0, 20 + (onCd ? 0 : pulse * 4), 0, Math.PI * 2);
+      ctx.fillStyle = onCd ? "rgba(100,116,139,0.22)" : p.color + "33";
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = onCd ? "rgba(148,163,184,0.45)" : p.color;
+      ctx.stroke();
+
+      // Prop base badge
+      ctx.fillStyle = "rgba(15,23,42,0.88)";
+      ctx.beginPath();
+      ctx.arc(0, 0, 14, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.font = "15px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(p.icon, 0, 1);
+
+      if (onCd) {
+        const rem = Math.ceil(((p.cdUntil || 0) - now) / 1000);
+        ctx.font = "bold 10px sans-serif";
+        ctx.fillStyle = "#E2E8F0";
+        ctx.fillText(rem + "s", 0, 24);
+      }
+      ctx.restore();
+    }
+    ctx.restore();
   }
 
   function initMapCanvas() {
@@ -2224,6 +2413,7 @@
     getBuildingById, queryBuildingsInCircle, queryBuildingsAlongRay,
     raycastFirstSolid, hasLineOfSight,
     damageBuilding, setBuildingState, restoreBuilding, resetAllBuildings,
-    pushOutOfBuilding, tickDamagedBuildings
+    pushOutOfBuilding, tickDamagedBuildings,
+    INTERACT_PROPS, getBuildingInteraction, getPropById, setPropCooldown, queryNearestInteractable
   };
 })(typeof window !== "undefined" ? window : globalThis);
