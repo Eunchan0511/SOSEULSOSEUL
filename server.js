@@ -132,9 +132,13 @@ function parseWsFrames(buffer, onMessage, onPing, onPong, onClose) {
     } else if (opcode === 0xa) {
       if (onPong) onPong(payload);
     } else if (opcode === 0x1) {
+      let parsed = null;
       try {
-        onMessage(JSON.parse(payload.toString("utf8")));
+        parsed = JSON.parse(payload.toString("utf8"));
       } catch (_) {}
+      if (parsed) {
+        try { onMessage(parsed); } catch (err) { console.error("[WS message error]", err); }
+      }
     }
   }
   return offset > 0 ? buffer.subarray(offset) : buffer;
@@ -504,7 +508,9 @@ const worldInterval = setInterval(() => {
       awakened: !!p.awakened,
       cornBoost: p.cornBoostUntil > now ? 1 : 0,
       rbcCarry: !!p.rbcCarry,
-      rbcControlled: p.rbcControlledUntil > now ? 1 : 0
+      rbcControlled: p.rbcControlledUntil > now ? 1 : 0,
+      rbcSeq: p.rbcControlSeq || 0,
+      lifeSeq: p.lifeSeq || 1
     });
   }
   const monsterSnap = [];
@@ -516,7 +522,8 @@ const worldInterval = setInterval(() => {
       stun: m.stun > 0 ? 1 : 0, slow: m.slow > 0 ? 1 : 0,
       team: m.team || null,
       lowHp: (m.maxHp > 0 && (m.hp / m.maxHp) <= 0.3) ? 1 : 0,
-      modeTag: m.modeTag || null
+      modeTag: m.modeTag || null,
+      rbcControlled: m.rbcLockUntil > now ? 1 : 0
     });
   }
 
@@ -630,6 +637,15 @@ server.on("upgrade", (req, socket) => {
   const client = { id, socket, player: null, lastAlive: Date.now(), _cleanup: null };
   clients.set(id, client);
 
+  const releaseMonstersControlledBy = (cid) => {
+    for (const m of monsters.values()) {
+      if (m.rbcControlledBy === cid) {
+        m.rbcLockUntil = 0;
+        m.rbcControlledBy = null;
+      }
+    }
+  };
+
   // Send immediate welcome with live count, active mode, active vote, and damaged buildings
   wsSend(socket, {
     type: "welcome",
@@ -639,7 +655,8 @@ server.on("upgrade", (req, socket) => {
     mode: matchManager.getWelcomeModeState(),
     vote: voteManager.getVoteSnapshot(),
     voteCooldownMs: voteManager.getCooldownRemainingMs(),
-    buildings: getDamagedBuildingsSnapshot()
+    buildings: getDamagedBuildingsSnapshot(),
+    lifeSeq: 1
   });
 
   let buf = Buffer.alloc(0);
@@ -649,6 +666,7 @@ server.on("upgrade", (req, socket) => {
     const prevPlayer = client.player;
     const nick = prevPlayer ? prevPlayer.nick : null;
     clients.delete(id);
+    releaseMonstersControlledBy(id);
     if (prevPlayer) {
       voteManager.onPlayerLeft(id);
       matchManager.onPlayerLeave(id, prevPlayer);
@@ -695,7 +713,7 @@ server.on("upgrade", (req, socket) => {
             hp: Number(msg.hp) || 1000, maxHp: Number(msg.maxHp) || 1000,
             lvl: Math.max(1, Number(msg.lvl) || 1),
             giraffe: false, berserk: false, dodge: false, dashing: false, dead: false,
-            rbcCarry: false, rbcControlledUntil: 0, rbcControlledBy: null, team: null, modeRole: null
+            rbcCarry: false, rbcControlledUntil: 0, rbcControlledBy: null, rbcControlSeq: 0, rbcReleaseHoldUntil: 0, rbcAckSeqRequired: 0, lifeSeq: 1, respawnGraceUntil: 0, team: null, modeRole: null
           };
           if (matchManager.isOpenWorld()) {
             ensureMonsters();
@@ -711,7 +729,8 @@ server.on("upgrade", (req, socket) => {
             mode: matchManager.getWelcomeModeState(),
             vote: voteManager.getVoteSnapshot(),
             voteCooldownMs: voteManager.getCooldownRemainingMs(),
-            buildings: getDamagedBuildingsSnapshot()
+            buildings: getDamagedBuildingsSnapshot(),
+            lifeSeq: client.player.lifeSeq || 1
           });
           if (mergedProf) {
             wsSend(socket, { type: "profile_sync", account: accKey, profile: mergedProf });
@@ -731,6 +750,7 @@ server.on("upgrade", (req, socket) => {
             accountProfiles.set(accKey, merged);
           }
         } else if (msg.type === "leave") {
+          releaseMonstersControlledBy(id);
           if (client.player) {
             const prevPlayer = client.player;
             const nick = prevPlayer.nick;
@@ -860,17 +880,23 @@ server.on("upgrade", (req, socket) => {
         } else if (msg.type === "drag_monster" && client.player) {
           if (client.player.charId === "lee_hyena" || client.player.charId === "choi_yul") {
             const m = monsters.get(msg.mid);
-            if (m && matchManager.canHitMonster(client.player, m)) {
+            if (m && !m.stationary && matchManager.canHitMonster(client.player, m)) {
               const nx = Number(msg.x);
               const ny = Number(msg.y);
               if (Number.isFinite(nx) && Number.isFinite(ny) && Math.hypot(nx - client.player.x, ny - client.player.y) <= 2400) {
-                m.x = Math.max(40, Math.min(WORLD_W - 40, nx));
-                m.y = Math.max(40, Math.min(WORLD_H - 40, ny));
+                const cl = (!matchManager.isOpenWorld() && matchManager.match.arena)
+                  ? GAME_MODES.clampToArena(matchManager.match.arena, nx, ny, m.r || 16)
+                  : { x: Math.max(40, Math.min(WIRYE_MAP.WORLD_W - 40, nx)), y: Math.max(40, Math.min(WIRYE_MAP.WORLD_H - 40, ny)) };
+                if (!WIRYE_MAP.isSolid(cl.x, cl.y, Math.min(10, (m.r || 14) * 0.45))) {
+                  m.x = cl.x;
+                  m.y = cl.y;
+                }
                 m.vx = 0;
                 m.vy = 0;
-                const lockMs = Math.max(0, Math.min(600, Number(msg.lockMs) || 320));
+                const lockMs = Math.max(0, Math.min(1500, Number(msg.lockMs) || 900));
                 m.rbcLockUntil = Date.now() + lockMs;
-                m.stun = Math.max(m.stun || 0, 8);
+                m.rbcControlledBy = id;
+                m.stun = Math.max(m.stun || 0, 12);
               }
             }
           }
@@ -879,7 +905,26 @@ server.on("upgrade", (req, socket) => {
         } else if (msg.type === "drag_release" && client.player) {
           if (msg.mid) {
             const m = monsters.get(msg.mid);
-            if (m) m.rbcLockUntil = 0;
+            if (m) {
+              if (!m.stationary && matchManager.canHitMonster(client.player, m)) {
+                const rx = Number(msg.x);
+                const ry = Number(msg.y);
+                if (Number.isFinite(rx) && Number.isFinite(ry) && Math.hypot(rx - client.player.x, ry - client.player.y) <= 2400) {
+                  const cl = (!matchManager.isOpenWorld() && matchManager.match.arena)
+                    ? GAME_MODES.clampToArena(matchManager.match.arena, rx, ry, m.r || 16)
+                    : { x: Math.max(40, Math.min(WIRYE_MAP.WORLD_W - 40, rx)), y: Math.max(40, Math.min(WIRYE_MAP.WORLD_H - 40, ry)) };
+                  if (!WIRYE_MAP.isSolid(cl.x, cl.y, Math.min(10, (m.r || 14) * 0.45))) {
+                    m.x = cl.x;
+                    m.y = cl.y;
+                  }
+                }
+              }
+              m.vx = 0;
+              m.vy = 0;
+              m.rbcControlledBy = null;
+              m.rbcLockUntil = Date.now() + 250;
+              m.stun = Math.max(m.stun || 0, 6);
+            }
           }
           if (msg.targetId) {
             matchManager.handlePlayerDragRelease(client, msg);
@@ -887,7 +932,7 @@ server.on("upgrade", (req, socket) => {
         } else if (msg.type === "hit_player" && client.player) {
           matchManager.handlePlayerHit(client, msg);
         } else if (msg.type === "player_died" && client.player) {
-          matchManager.handlePlayerDeath(client, String(msg.cause || "pvp"));
+          matchManager.handlePlayerDeath(client, String(msg.cause || "pvp"), typeof msg.lifeSeq === "number" ? msg.lifeSeq : undefined);
         } else if (msg.type === "heal_ally" && client.player) {
           matchManager.handleHealAlly(client, msg);
         } else if (msg.type === "mode_request" && client.player) {

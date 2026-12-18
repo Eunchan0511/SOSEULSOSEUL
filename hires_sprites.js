@@ -212,7 +212,7 @@
     ctx.restore();
   }
 
-  function drawAttackMotionOverlay(ctx, id, cx, cy, scale, ang, p, combo, isUlt, isGiraffe, isBerserk) {
+  function drawAttackMotionOverlay(ctx, id, cx, cy, scale, ang, p, combo, isUlt, isGiraffe, isBerserk, bombCoreGlow) {
     ctx.save();
     ctx.translate(cx, cy);
     ctx.rotate(ang);
@@ -446,8 +446,8 @@
 
       case "jeong_siwoo": {
         // Basic attack disabled; dramatic core ignition overlay when channeling self-destruct
-        if (ent && ent.bombCoreGlow > 0) {
-          const u = Math.min(1, ent.bombCoreGlow);
+        if (bombCoreGlow > 0) {
+          const u = Math.min(1, bombCoreGlow);
           ctx.save();
           ctx.globalCompositeOperation = "lighter";
           ctx.globalAlpha = 0.75 * u;
@@ -562,7 +562,10 @@
       }
 
       if (opts.demoCycle && atkP >= 0.24 && atkP < 0.68) {
-        drawAttackMotionOverlay(ctx, opts.atkCharId || id, ax, ay - fitH * 0.36 + hopY, box / 80, 0, atkP, Math.floor(tick / 192) % 2, false, false, false);
+        const previewGlow = (opts.atkCharId || id) === "jeong_siwoo"
+          ? Math.sin(Math.min(1, (atkP - 0.24) / 0.44) * Math.PI) * 0.85
+          : 0;
+        drawAttackMotionOverlay(ctx, opts.atkCharId || id, ax, ay - fitH * 0.36 + hopY, box / 80, 0, atkP, Math.floor(tick / 192) % 2, false, false, false, previewGlow);
       }
       return;
     }
@@ -700,7 +703,7 @@
     if (isAttacking && p >= 0.24 && p < 0.68) {
       drawAttackMotionOverlay(
         ctx, motionId, ax, ay - dh * 0.36, scale * 0.82,
-        atkAng, p, opts.atkCombo || 0, !!opts.atkIsUlt, isGiraffe, isBerserk
+        atkAng, p, opts.atkCombo || 0, !!opts.atkIsUlt, isGiraffe, isBerserk, opts.bombCoreGlow || 0
       );
     }
     if (isAttacking && id === "choi_yul" && motionId !== "choi_yul" && p < 0.45) {

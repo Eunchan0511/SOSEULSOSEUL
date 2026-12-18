@@ -242,8 +242,8 @@
       useOpenWorldSafeZone: false,
       teamNames: { hunter: "밤의 가면단", survivor: "위례 생존자" },
       novelRef: "50~51장 스타필드 밤의 축제 · 43장 가면 감염 & 옥수수",
-      subtitle: "어둠 속 스타필드에서 가면 술래의 감염을 피해 버텨내는 비대칭 생존전",
-      objectiveHint: "생존자는 끝까지 생존(옥수수 회복) · 가면 술래는 모든 생존자 감염!",
+      subtitle: "어둠 속 스타필드에서 레이더에 잡히지 않고 빠르게 쫓아오는 가면 술래를 피해 버티는 비대칭 생존전",
+      objectiveHint: "생존자는 레이더에 안 보이는 빠른 술래를 피해 생존 · 가면 술래는 모든 생존자 감염!",
       arena: { shape: "circle", cx: 5400, cy: 11475, r: 1320 },
       spawns: {
         hunter: [{ x: 5653, y: 11934 }],
