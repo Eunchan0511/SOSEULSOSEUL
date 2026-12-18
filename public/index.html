@@ -299,7 +299,7 @@
 
       <div class="fixed bottom-3 right-3 z-30 flex items-end gap-2">
         <button id="interact-btn" type="button"
-        class="hidden fixed bottom-24 right-4 sm:right-6 z-40 px-3.5 py-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border-2 border-cyan-400/80 text-cyan-100 text-xs sm:text-sm font-bold shadow-lg shadow-cyan-500/20 flex items-center gap-1.5 backdrop-blur transition active:scale-95">
+        class="hidden fixed bottom-24 right-4 sm:right-6 z-40 px-3.5 py-2 rounded-xl bg-slate-900/95 hover:bg-slate-800 border-2 border-cyan-400/90 text-cyan-100 text-xs sm:text-sm font-bold shadow-lg shadow-cyan-500/25 flex items-center gap-1.5 backdrop-blur transition active:scale-95">
         <span id="interact-btn-icon">✨</span>
         <span id="interact-btn-label">[F] 상호작용</span>
       </button>
@@ -1459,14 +1459,17 @@
       if (!msg || typeof msg.type !== "string") return;
 
       if (msg.type === "interact_fx") {
-        if (msg.targetKind === "prop" && WIRYE_MAP.setPropCooldown) {
+        if (msg.targetKind === "prop" && msg.targetId && WIRYE_MAP.setPropCooldown) {
           WIRYE_MAP.setPropCooldown(msg.targetId, msg.cdMs || 10000);
         }
         if (msg.cid !== myServerId) {
-          addFloatText(msg.x, msg.y - 24, msg.text || "상호작용!", msg.color || "#38BDF8", false);
-          if (msg.action === "barrel") {
-            game.effects.push({ kind: "ring", x: msg.x, y: msg.y, r: 220, color: "#F97316", life: 22, maxLife: 22 });
-            if (window.SFX_ENGINE && SFX_ENGINE.playExplosion) SFX_ENGINE.playExplosion();
+          if (msg.text) addFloatText(msg.x, msg.y - 26, msg.text, msg.color || "#38BDF8", true);
+          if (msg.action === "tram_ctrl" && msg.extra) {
+            spawnTramEntity(msg.extra.railX, msg.extra.startY, msg.extra.endY, msg.extra.dir, false);
+          } else if (msg.action === "hydrant_jet") {
+            gimmickZones.push({ kind: "hydrant", x: msg.x, y: msg.y, life: 360, maxLife: 360, ang: 0, owner: false });
+          } else if (msg.action === "cart_boom") {
+            game.effects.push({ kind: "ring", x: msg.x, y: msg.y, r: 195, color: "#F97316", life: 22, maxLife: 22 });
           }
         }
         return;
@@ -3371,168 +3374,142 @@
 
 
     // =========================================================================
-    // BUILDING & PROP INTERACTION SYSTEM (F키 / 터치 버튼)
+    // PHYSICAL GIMMICK ENGINE (1, 2, 3, 4 ONLY)
     // =========================================================================
-    let nearestInteractTarget = null;
-    const interactBuffs = { speedUntil: 0, atkUntil: 0, stealthUntil: 0 };
+    const gimmickState = {
+      riding: null,        // { icon, name, until }
+      carrying: null,      // { throwType, icon, name }
+      manholeDive: null,   // { until, destX, destY, destName }
+      trams: [],           // { railX, y, startY, endY, dir, warnTicks, owner }
+      missiles: [],        // { kind, icon, x, y, vx, vy, life, owner, throwType }
+      zones: []            // { kind: "hydrant", x, y, life, maxLife, ang, owner }
+    };
+    const gimmickZones = gimmickState.zones;
+
+    function spawnTramEntity(railX, startY, endY, dir, isOwner) {
+      gimmickState.trams.push({
+        railX, y: startY, startY, endY, dir: dir || -1,
+        warnTicks: 70, owner: !!isOwner
+      });
+      showToast("🚋 경고! 위례선 트램이 트랜짓몰 선로로 진입합니다!");
+    }
+
+    function applyGimmickDamage(x, y, radius, dmg, pushForce, color) {
+      if (onlineMode) {
+        wsSend({
+          type: "interact_object", targetKind: "fx", targetId: "", action: "gimmick_aoe",
+          x, y, aoeRadius: radius, aoeDmg: dmg, pushForce: pushForce || 0,
+          color: color || "#F97316", noCd: true
+        });
+        return;
+      }
+      for (let i = game.monsters.length - 1; i >= 0; i--) {
+        const m = game.monsters[i];
+        const d = Math.hypot(m.x - x, m.y - y);
+        if (d <= radius) {
+          const ang = Math.atan2(m.y - y, m.x - x);
+          if (pushForce > 0) {
+            m.vx = Math.cos(ang) * pushForce;
+            m.vy = Math.sin(ang) * pushForce;
+            m.stun = Math.max(m.stun || 0, 18);
+          }
+          if (dmg > 0) {
+            m.hp -= dmg;
+            addFloatText(m.x, m.y - 20, "-" + dmg, color || "#F97316", true);
+            if (m.hp <= 0) {
+              game.monsters.splice(i, 1);
+              addFloatText(m.x, m.y - 34, `${m.name} 처치!`, "#FACC15", true);
+            }
+          }
+        }
+      }
+    }
 
     function triggerWorldInteract() {
       const pl = game.player;
       if (!gameRunning || !pl || pl.dead || isAnyModalOpen() || isMatchInputFrozen()) return;
-      if (!WIRYE_MAP.queryNearestInteractable) return;
-      const target = WIRYE_MAP.queryNearestInteractable(pl.x, pl.y, 105);
-      if (!target) {
-        showToast("근처에 상호작용할 건물이나 사물이 없습니다.");
+      const now = Date.now();
+
+      // 1) 탑승 중 F 재입력 → 하차 + 카트 미사일 발사!
+      if (gimmickState.riding) {
+        const r = gimmickState.riding;
+        const ang = (typeof pl.aimAngle === "number") ? pl.aimAngle : 0;
+        gimmickState.missiles.push({
+          kind: "cart_missile", icon: r.icon, x: pl.x + Math.cos(ang) * 26, y: pl.y + Math.sin(ang) * 26,
+          vx: Math.cos(ang) * 16, vy: Math.sin(ang) * 16, life: 42, owner: true
+        });
+        gimmickState.riding = null;
+        addFloatText(pl.x, pl.y - 34, `${r.icon} ${r.name} 미사일 사출!`, "#F97316", true);
+        showToast(`${r.icon} ${r.name}을(를) 미사일처럼 발사했습니다!`);
         return;
       }
-      const now = Date.now();
+
+      // 2) 사물 들고 있는 중 F 재입력 → 조준 투척!
+      if (gimmickState.carrying) {
+        const c = gimmickState.carrying;
+        const ang = (typeof pl.aimAngle === "number") ? pl.aimAngle : 0;
+        gimmickState.missiles.push({
+          kind: "thrown_prop", icon: c.icon, throwType: c.throwType,
+          x: pl.x + Math.cos(ang) * 22, y: pl.y + Math.sin(ang) * 22,
+          vx: Math.cos(ang) * 14.5, vy: Math.sin(ang) * 14.5, life: 34, owner: true
+        });
+        gimmickState.carrying = null;
+        addFloatText(pl.x, pl.y - 34, `${c.icon} ${c.name} 투척!`, "#FACC15", true);
+        return;
+      }
+
+      if (gimmickState.manholeDive) return;
+      if (!WIRYE_MAP.queryNearestInteractable) return;
+      const target = WIRYE_MAP.queryNearestInteractable(pl.x, pl.y, 105);
+      if (!target) return;
       if (target.cdRemainMs > 0) {
         showToast(`재사용 대기 중 (${Math.ceil(target.cdRemainMs / 1000)}초)`);
         return;
       }
 
-      if (target.targetKind === "prop") {
-        WIRYE_MAP.setPropCooldown(target.targetId, target.cdMs);
-      } else if (target.building) {
-        target.building._interactCdUntil = now + target.cdMs;
-      }
+      if (target.targetKind === "prop") WIRYE_MAP.setPropCooldown(target.targetId, target.cdMs);
+      else if (target.building) target.building._interactCdUntil = now + target.cdMs;
 
-      let fxText = `${target.icon} 상호작용!`;
+      let fxText = `${target.icon} 기믹 발동!`;
       let fxColor = target.color || "#38BDF8";
+      let extraPayload = null;
 
       switch (target.action) {
-        case "school_heal": {
-          const heal = Math.round(pl.maxHp * 0.45);
-          pl.hp = Math.min(pl.maxHp, pl.hp + heal);
-          fxText = `🏫 양호실 응급처치 +${heal} HP`;
-          game.effects.push({ kind: "ring", x: pl.x, y: pl.y, r: 95, color: "#4ADE80", life: 24, maxLife: 24 });
+        case "cart": {
+          const p = target.prop || {};
+          const vIcon = p.vehicleIcon || "🛒";
+          const vName = p.vehicleName || "쇼핑카트";
+          gimmickState.riding = { icon: vIcon, name: vName, until: now + 11000 };
+          fxText = `${vIcon} ${vName} 탑승! (F 재입력: 미사일 사출)`;
+          game.effects.push({ kind: "ring", x: pl.x, y: pl.y, r: 90, color: fxColor, life: 20, maxLife: 20 });
           break;
         }
-        case "fountain": {
-          const heal = Math.round(pl.maxHp * 0.50);
-          pl.hp = Math.min(pl.maxHp, pl.hp + heal);
-          pl.slowTimer = 0;
-          pl.stunTimer = 0;
-          fxText = `⛲ 정화 완료 +${heal} HP`;
-          game.effects.push({ kind: "ring", x: target.x, y: target.y, r: 120, color: "#22D3EE", life: 26, maxLife: 26 });
+        case "throwable": {
+          const p = target.prop || {};
+          gimmickState.carrying = { throwType: p.throwType || "bench", icon: p.throwIcon || "🪑", name: p.throwName || "사물" };
+          fxText = `${gimmickState.carrying.icon} ${gimmickState.carrying.name} 번쩍 들음! (F: 투척)`;
           break;
         }
-        case "vending": {
-          const heal = 260;
-          pl.hp = Math.min(pl.maxHp, pl.hp + heal);
-          interactBuffs.speedUntil = Math.max(interactBuffs.speedUntil, now + 6000);
-          fxText = `🥤 자판기 +${heal} HP · 이속↑`;
-          game.effects.push({ kind: "ring", x: pl.x, y: pl.y, r: 80, color: "#38BDF8", life: 20, maxLife: 20 });
+        case "pickup_crate": {
+          gimmickState.carrying = { throwType: "crate", icon: "📦", name: "나무상자" };
+          fxText = `📦 나무상자 번쩍 들음! (F: 투척)`;
           break;
         }
-        case "cafe_drink": {
-          const heal = 220;
-          pl.hp = Math.min(pl.maxHp, pl.hp + heal);
-          interactBuffs.speedUntil = Math.max(interactBuffs.speedUntil, now + 8000);
-          fxText = `☕ 드링크 +${heal} HP · 이속↑`;
-          game.effects.push({ kind: "ring", x: pl.x, y: pl.y, r: 80, color: "#FB923C", life: 20, maxLife: 20 });
+        case "tram_ctrl": {
+          const p = target.prop || {};
+          extraPayload = { railX: p.railX || WIRYE_MAP.BOSS_X, startY: p.startY || 6400, endY: p.endY || 2200, dir: p.dir || -1 };
+          spawnTramEntity(extraPayload.railX, extraPayload.startY, extraPayload.endY, extraPayload.dir, true);
+          fxText = `🚋 위례선 트램 강제 호출!`;
           break;
         }
-        case "starfield_buff": {
-          interactBuffs.atkUntil = Math.max(interactBuffs.atkUntil, now + 12000);
-          interactBuffs.speedUntil = Math.max(interactBuffs.speedUntil, now + 12000);
-          fxText = `🛍️ 스타필드 보급! 12초 공격·이속↑`;
-          game.effects.push({ kind: "ring", x: pl.x, y: pl.y, r: 110, color: "#F59E0B", life: 26, maxLife: 26 });
-          break;
-        }
-        case "apt_supply": {
-          const heal = 160;
-          pl.hp = Math.min(pl.maxHp, pl.hp + heal);
-          interactBuffs.stealthUntil = Math.max(interactBuffs.stealthUntil, now + 3000);
-          fxText = `🚪 단지 보급 +${heal} HP · 3초 은신`;
-          game.effects.push({ kind: "ring", x: pl.x, y: pl.y, r: 75, color: "#94A3B8", life: 20, maxLife: 20 });
-          break;
-        }
-        case "hedge_hide": {
-          interactBuffs.stealthUntil = Math.max(interactBuffs.stealthUntil, now + 4000);
-          interactBuffs.speedUntil = Math.max(interactBuffs.speedUntil, now + 4000);
-          fxText = `🌿 수풀 은신 (4초)`;
-          game.effects.push({ kind: "ring", x: pl.x, y: pl.y, r: 70, color: "#22C55E", life: 18, maxLife: 18 });
-          break;
-        }
-        case "cover_vault": {
-          pl.uDashCd = 0;
-          pl.skillCd = Math.max(0, (pl.skillCd || 0) - 60);
-          fxText = `⚡ 엄폐 반동! 대쉬 즉시 충전`;
-          game.effects.push({ kind: "ring", x: pl.x, y: pl.y, r: 85, color: "#60A5FA", life: 18, maxLife: 18 });
-          break;
-        }
-        case "crate_loot": {
-          const roll = Math.random();
-          if (roll < 0.34) {
-            pl.hp = Math.min(pl.maxHp, pl.hp + 220);
-            fxText = `📦 상자 수색: 구급키트 (+220 HP)`;
-          } else if (roll < 0.67) {
-            interactBuffs.atkUntil = Math.max(interactBuffs.atkUntil, now + 10000);
-            interactBuffs.speedUntil = Math.max(interactBuffs.speedUntil, now + 10000);
-            fxText = `📦 상자 수색: 마력 앰플 (10초 강화)`;
-          } else {
-            pl.uDashCd = 0;
-            pl.skillCd = 0;
-            fxText = `📦 상자 수색: 쿨타임 즉시 초기화!`;
-          }
-          game.effects.push({ kind: "ring", x: target.x, y: target.y, r: 85, color: "#FBBF24", life: 22, maxLife: 22 });
-          break;
-        }
-        case "jumppad": {
-          const ang = (typeof pl.aimAngle === "number") ? pl.aimAngle : 0;
-          const jumpDist = 260;
-          let tx = pl.x, ty = pl.y;
-          for (let step = 1; step <= 13; step++) {
-            const nx = pl.x + Math.cos(ang) * (jumpDist * step / 13);
-            const ny = pl.y + Math.sin(ang) * (jumpDist * step / 13);
-            if (nx < 40 || nx > WIRYE_MAP.WORLD_W - 40 || ny < 40 || ny > WIRYE_MAP.WORLD_H - 40) break;
-            if (!isSolid(nx, ny, 14)) { tx = nx; ty = ny; } else break;
-          }
-          pl.x = tx; pl.y = ty;
-          fxText = `🌀 마력 점프패드 도약!`;
-          game.effects.push({ kind: "ring", x: target.x, y: target.y, r: 90, color: "#A855F7", life: 20, maxLife: 20 });
-          game.effects.push({ kind: "ring", x: pl.x, y: pl.y, r: 90, color: "#C084FC", life: 20, maxLife: 20 });
-          break;
-        }
-        case "busstop": {
-          const p = target.prop;
-          if (p && typeof p.destX === "number" && typeof p.destY === "number") {
-            pl.x = p.destX; pl.y = p.destY;
-            fxText = `🚌 ${p.destName} 도착!`;
-            game.effects.push({ kind: "ring", x: pl.x, y: pl.y, r: 110, color: "#FACC15", life: 24, maxLife: 24 });
-          }
-          break;
-        }
-        case "station_warp": {
-          pl.x = WIRYE_MAP.BOSS_X - 150;
-          pl.y = WIRYE_MAP.BOSS_Y + 180;
-          fxText = `🚇 급행 워프: 위례 중앙광장!`;
-          game.effects.push({ kind: "ring", x: pl.x, y: pl.y, r: 110, color: "#38BDF8", life: 24, maxLife: 24 });
-          break;
-        }
-        case "barrel": {
-          fxText = `💥 마력 폭약통 폭발! (260 광역 피해)`;
-          game.effects.push({ kind: "ring", x: target.x, y: target.y, r: 220, color: "#F97316", life: 24, maxLife: 24 });
-          if (window.SFX_ENGINE && SFX_ENGINE.playExplosion) SFX_ENGINE.playExplosion();
-          if (!onlineMode) {
-            for (let i = game.monsters.length - 1; i >= 0; i--) {
-              const m = game.monsters[i];
-              const d = Math.hypot(m.x - target.x, m.y - target.y);
-              if (d <= 220) {
-                m.hp -= 260;
-                const ang = Math.atan2(m.y - target.y, m.x - target.x);
-                m.vx = Math.cos(ang) * 10;
-                m.vy = Math.sin(ang) * 10;
-                m.stun = Math.max(m.stun || 0, 18);
-                addFloatText(m.x, m.y - 20, "-260", "#F97316", true);
-                if (m.hp <= 0) {
-                  game.monsters.splice(i, 1);
-                  addFloatText(m.x, m.y - 34, `${m.name} 처치!`, "#FACC15", true);
-                }
-              }
-            }
-          }
+        case "manhole": {
+          const p = target.prop || {};
+          const dest = p.destId && WIRYE_MAP.getPropById ? WIRYE_MAP.getPropById(p.destId) : null;
+          const dx = dest ? dest.x : WIRYE_MAP.BOSS_X;
+          const dy = dest ? dest.y : WIRYE_MAP.BOSS_Y + 120;
+          gimmickState.manholeDive = { until: now + 1100, destX: dx, destY: dy, destName: p.destName || "다른 맨홀" };
+          fxText = `🕳️ 하수구 잠입! (${p.destName || "이동 중"}으로 기습...)`;
+          game.effects.push({ kind: "ring", x: pl.x, y: pl.y, r: 75, color: "#A855F7", life: 20, maxLife: 20 });
           break;
         }
       }
@@ -3542,35 +3519,206 @@
       if (onlineMode) {
         wsSend({
           type: "interact_object",
-          targetKind: target.targetKind,
-          targetId: target.targetId,
-          action: target.action,
-          x: target.x,
-          y: target.y,
-          cdMs: target.cdMs,
-          text: fxText,
-          color: fxColor
+          targetKind: target.targetKind, targetId: target.targetId, action: target.action,
+          x: target.x, y: target.y, cdMs: target.cdMs, text: fxText, color: fxColor, extra: extraPayload
         });
+      }
+    }
+
+    function tickAndDrawGimmicks(ctx) {
+      const pl = game.player;
+      const now = Date.now();
+      if (!gameRunning || !pl) return;
+
+      // 4) Manhole pop-out ambush
+      if (gimmickState.manholeDive) {
+        const d = gimmickState.manholeDive;
+        if (now >= d.until) {
+          pl.x = d.destX; pl.y = d.destY;
+          gimmickState.manholeDive = null;
+          applyGimmickDamage(pl.x, pl.y, 185, 200, 15, "#A855F7");
+          game.effects.push({ kind: "ring", x: pl.x, y: pl.y, r: 185, color: "#A855F7", life: 26, maxLife: 26 });
+          addFloatText(pl.x, pl.y - 38, `💥 맨홀 뚜껑 기습! (${d.destName})`, "#C084FC", true);
+          showToast(`🕳️ ${d.destName} 맨홀에서 뚜껑을 날리며 튀어나왔습니다!`);
+        } else if (ctx) {
+          ctx.save();
+          ctx.fillStyle = "rgba(168,85,247,0.35)";
+          ctx.beginPath(); ctx.arc(pl.x, pl.y, 26, 0, Math.PI * 2); ctx.fill();
+          ctx.font = "bold 12px sans-serif"; ctx.fillStyle = "#E9D5FF"; ctx.textAlign = "center";
+          ctx.fillText("🕳️ 지하 잠입 중...", pl.x, pl.y - 30);
+          ctx.restore();
+        }
+      }
+
+      // 1) Riding Shopping Cart / E-Scooter
+      if (gimmickState.riding) {
+        if (now >= gimmickState.riding.until || pl.dead) {
+          gimmickState.riding = null;
+        } else {
+          const { mx, my } = getMoveInputVector();
+          const len = Math.hypot(mx, my);
+          if (len > 0.1) {
+            const boost = 5.4;
+            const nx = pl.x + (mx / len) * boost;
+            const ny = pl.y + (my / len) * boost;
+            if (!isSolid(nx, pl.y, 14)) pl.x = nx;
+            if (!isSolid(pl.x, ny, 14)) pl.y = ny;
+          }
+          if (game.tick % 6 === 0) {
+            let hitAny = false;
+            for (const m of game.monsters) {
+              if (Math.hypot(m.x - pl.x, m.y - pl.y) <= 52) { hitAny = true; break; }
+            }
+            if (hitAny) {
+              applyGimmickDamage(pl.x, pl.y, 64, 140, 15, "#F59E0B");
+              game.effects.push({ kind: "ring", x: pl.x, y: pl.y, r: 64, color: "#F59E0B", life: 12, maxLife: 12 });
+            }
+          }
+          if (ctx) {
+            ctx.save();
+            ctx.font = "22px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+            ctx.fillText(gimmickState.riding.icon, pl.x, pl.y + 14);
+            ctx.restore();
+          }
+        }
+      }
+
+      // 2) Carrying prop overhead
+      if (gimmickState.carrying && ctx) {
+        ctx.save();
+        ctx.font = "22px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(gimmickState.carrying.icon, pl.x, pl.y - 34);
+        ctx.restore();
+      }
+
+      // 1 & 2) Flying Missiles (cart missile & thrown props)
+      for (let i = gimmickState.missiles.length - 1; i >= 0; i--) {
+        const ms = gimmickState.missiles[i];
+        ms.x += ms.vx; ms.y += ms.vy; ms.life--;
+        let impacted = ms.life <= 0 || isSolid(ms.x, ms.y, 14);
+        if (!impacted) {
+          for (const m of game.monsters) {
+            if (Math.hypot(m.x - ms.x, m.y - ms.y) <= (m.r || 18) + 22) { impacted = true; break; }
+          }
+        }
+        if (ctx) {
+          ctx.save();
+          ctx.translate(ms.x, ms.y);
+          ctx.rotate((42 - ms.life) * 0.35);
+          ctx.font = "24px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+          ctx.fillText(ms.icon, 0, 0);
+          ctx.restore();
+        }
+        if (impacted) {
+          if (ms.kind === "cart_missile") {
+            applyGimmickDamage(ms.x, ms.y, 195, 280, 16, "#F97316");
+            game.effects.push({ kind: "ring", x: ms.x, y: ms.y, r: 195, color: "#F97316", life: 24, maxLife: 24 });
+            addFloatText(ms.x, ms.y - 24, "💥 카트 충돌 대폭발!", "#F97316", true);
+            if (onlineMode) wsSend({ type: "interact_object", targetKind: "fx", targetId: "", action: "cart_boom", x: ms.x, y: ms.y, text: "💥 카트 폭발!", color: "#F97316", noCd: true });
+          } else {
+            applyGimmickDamage(ms.x, ms.y, 130, 180, 13, "#FACC15");
+            game.effects.push({ kind: "ring", x: ms.x, y: ms.y, r: 130, color: "#FACC15", life: 20, maxLife: 20 });
+            if (ms.throwType === "hydrant") {
+              gimmickState.zones.push({ kind: "hydrant", x: ms.x, y: ms.y, life: 360, maxLife: 360, ang: 0, owner: true });
+              addFloatText(ms.x, ms.y - 28, "🌊 소화전 폭발! 6초 고압 물대포!", "#38BDF8", true);
+              if (onlineMode) wsSend({ type: "interact_object", targetKind: "fx", targetId: "", action: "hydrant_jet", x: ms.x, y: ms.y, text: "🌊 소화전 물대포!", color: "#38BDF8", noCd: true });
+            }
+          }
+          gimmickState.missiles.splice(i, 1);
+        }
+      }
+
+      // 2) Hydrant spinning water jet
+      for (let i = gimmickState.zones.length - 1; i >= 0; i--) {
+        const z = gimmickState.zones[i];
+        z.life--;
+        if (z.life <= 0) { gimmickState.zones.splice(i, 1); continue; }
+        z.ang = (z.ang || 0) + 0.14;
+        if (z.owner && z.life % 15 === 0) applyGimmickDamage(z.x, z.y, 175, 45, 14, "#38BDF8");
+        if (ctx) {
+          ctx.save();
+          ctx.translate(z.x, z.y);
+          ctx.strokeStyle = "rgba(56,189,248,0.85)"; ctx.lineWidth = 10; ctx.lineCap = "round";
+          for (let k = 0; k < 2; k++) {
+            const a = z.ang + k * Math.PI;
+            ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * 165, Math.sin(a) * 165); ctx.stroke();
+          }
+          ctx.fillStyle = "rgba(14,165,233,0.22)";
+          ctx.beginPath(); ctx.arc(0, 0, 170, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      // 3) Wirye Line High-Speed Tram
+      for (let i = gimmickState.trams.length - 1; i >= 0; i--) {
+        const t = gimmickState.trams[i];
+        if (t.warnTicks > 0) {
+          t.warnTicks--;
+          if (ctx) {
+            ctx.save();
+            ctx.strokeStyle = (t.warnTicks % 10 < 5) ? "rgba(239,68,68,0.85)" : "rgba(250,204,21,0.85)";
+            ctx.lineWidth = 6; ctx.setLineDash([18, 12]);
+            ctx.beginPath(); ctx.moveTo(t.railX, Math.min(t.startY, t.endY)); ctx.lineTo(t.railX, Math.max(t.startY, t.endY)); ctx.stroke();
+            ctx.restore();
+          }
+          continue;
+        }
+        t.y += t.dir * 26;
+        if (t.owner && game.tick % 3 === 0) {
+          applyGimmickDamage(t.railX, t.y, 125, 420, 18, "#22D3EE");
+        }
+        if (ctx) {
+          ctx.save();
+          ctx.fillStyle = "#0EA5E9"; ctx.strokeStyle = "#E0F2FE"; ctx.lineWidth = 4;
+          ctx.fillRect(t.railX - 42, t.y - 135, 84, 270);
+          ctx.strokeRect(t.railX - 42, t.y - 135, 84, 270);
+          ctx.fillStyle = "#0F172A";
+          ctx.fillRect(t.railX - 30, t.y - 110, 60, 46);
+          ctx.fillRect(t.railX - 30, t.y - 45, 60, 46);
+          ctx.fillRect(t.railX - 30, t.y + 20, 60, 46);
+          ctx.font = "bold 14px sans-serif"; ctx.fillStyle = "#FEF08A"; ctx.textAlign = "center";
+          ctx.fillText("🚋 위례선 트램", t.railX, t.y + 108);
+          ctx.restore();
+        }
+        if ((t.dir < 0 && t.y < t.endY) || (t.dir > 0 && t.y > t.endY)) {
+          gimmickState.trams.splice(i, 1);
+        }
       }
     }
 
     function updateAndDrawInteractPrompt(ctx) {
       const pl = game.player;
       const btn = document.getElementById("interact-btn");
-      if (!gameRunning || !pl || pl.dead || !WIRYE_MAP.queryNearestInteractable) {
-        nearestInteractTarget = null;
+      tickAndDrawGimmicks(ctx);
+      if (!gameRunning || !pl || pl.dead) {
         if (btn) btn.classList.add("hidden");
         return;
       }
+
+      if (gimmickState.riding) {
+        if (btn) {
+          btn.classList.remove("hidden");
+          document.getElementById("interact-btn-icon").textContent = "🚀";
+          document.getElementById("interact-btn-label").textContent = `[F] ${gimmickState.riding.name} 미사일 발사!`;
+        }
+        return;
+      }
+      if (gimmickState.carrying) {
+        if (btn) {
+          btn.classList.remove("hidden");
+          document.getElementById("interact-btn-icon").textContent = gimmickState.carrying.icon;
+          document.getElementById("interact-btn-label").textContent = `[F] ${gimmickState.carrying.name} 투척!`;
+        }
+        return;
+      }
+
+      if (!WIRYE_MAP.queryNearestInteractable) return;
       const target = WIRYE_MAP.queryNearestInteractable(pl.x, pl.y, 105);
-      nearestInteractTarget = target;
       if (btn) {
         if (target) {
           btn.classList.remove("hidden");
-          const ic = document.getElementById("interact-btn-icon");
-          const lb = document.getElementById("interact-btn-label");
-          if (ic) ic.textContent = target.icon;
-          if (lb) lb.textContent = target.cdRemainMs > 0
+          document.getElementById("interact-btn-icon").textContent = target.icon;
+          document.getElementById("interact-btn-label").textContent = target.cdRemainMs > 0
             ? `[F] 대기 ${Math.ceil(target.cdRemainMs / 1000)}s`
             : `[F] ${target.label}`;
         } else {
@@ -3579,7 +3727,6 @@
       }
       if (!target || !ctx) return;
 
-      // World-space floating prompt over target
       const px = target.x;
       const py = (target.targetKind === "building" ? Math.min(target.y, (target.by || target.y) + 12) : target.y) - 30;
       const txt = target.cdRemainMs > 0
@@ -3589,7 +3736,7 @@
       ctx.font = "bold 12px sans-serif";
       const tw = ctx.measureText(txt).width + 18;
       const th = 24;
-      ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+      ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
       ctx.strokeStyle = target.cdRemainMs > 0 ? "rgba(148,163,184,0.6)" : (target.color || "#38BDF8");
       ctx.lineWidth = 1.6;
       ctx.beginPath();
