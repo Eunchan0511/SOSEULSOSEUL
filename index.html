@@ -316,13 +316,15 @@
       </div>
     </div>
 
-    <!-- Respawn Modal -->
-    <div id="respawn-modal" class="hidden fixed inset-0 z-40 bg-black/75 flex items-center justify-center">
-      <div class="bg-slate-900 border border-rose-500/70 rounded-2xl p-6 text-center space-y-3 max-w-xs mx-4 shadow-2xl">
-        <div class="text-xl font-black text-rose-400">전투 불능</div>
-        <p id="respawn-desc" class="text-xs text-slate-300">위례솔중학교 안전 거점에서 즉시 복귀할 수 있습니다.</p>
+    <!-- Death Overlay (Semi-transparent so explosions & battle remain visible) -->
+    <div id="respawn-modal" class="hidden pointer-events-none fixed inset-0 z-40 bg-slate-950/25 flex flex-col items-center justify-between py-10 px-4">
+      <div class="mt-6 px-6 py-2 rounded-2xl bg-slate-950/45 backdrop-blur-[2px] border border-rose-500/40 shadow-lg text-center">
+        <div class="text-4xl font-black tracking-widest text-rose-400 drop-shadow">사망</div>
+      </div>
+      <div class="pointer-events-auto mb-2 bg-slate-950/65 backdrop-blur-sm border border-rose-500/45 rounded-2xl px-5 py-3.5 text-center space-y-2 max-w-xs w-full shadow-2xl">
+        <p id="respawn-desc" class="text-xs text-slate-200">위례솔중학교 안전 거점에서 즉시 복귀할 수 있습니다.</p>
         <p id="respawn-auto-txt" class="hidden text-sm font-black text-amber-300 font-mono">잠시 후 팀 거점에서 부활합니다...</p>
-        <button id="btn-respawn" class="w-full py-2.5 rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 font-black text-sm">
+        <button id="btn-respawn" class="w-full py-2 rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 font-black text-sm">
           위례솔중학교에서 부활
         </button>
       </div>
@@ -627,9 +629,9 @@
       {
         id: "lee_hyena", name: "이혜나", gender: "여", appearance: "연구의원", role: "생체조종", accent: "#f43f5e",
         stats: { hp: 1020, speed: 100, atk: 88 },
-        basic: { name: "혈구 소환", aimType: "cone", rangePx: 260, cd: 0.65, desc: "적혈구(포획·이동·자신 무적) / 백혈구(추적 공격) / 혈소판(50% 회복·추가회복 없음) 무작위 발동" },
+        basic: { name: "혈구 소환", aimType: "cone", rangePx: 260, cd: 0.65, desc: "적혈구(상대 시점 전환·방향 조종·자신 무적·피해 없음) / 백혈구(추적 공격) / 혈소판(50% 회복·추가회복 없음) 무작위 발동" },
         ult: {
-          name: "순환계", aimType: "self_aoe", rangePx: 220, cd: 9.0, desc: "심장(자신) 중심 허파·온몸순환 모형도 전개 — 혈구 순환 공격 및 적혈구 적 순환 끌기",
+          name: "순환계", aimType: "self_aoe", rangePx: 220, cd: 9.0, desc: "심장(자신) 중심 허파·온몸순환 모형도 전개 — 혈구 순환 공격 및 적혈구 적 순환 이동",
           charge: { hitRefund: 0.35, killRefund: 1.0, label: "혈구 순환 충전" }
         }
       },
@@ -704,7 +706,7 @@
         return;
       }
       if (netTransport === "apps_script") {
-        if (!obj || obj.type === "state" || obj.type === "ping" || obj.type === "mode_request" || obj.type === "mode_vote" || obj.type === "mode_vote_cancel" || obj.type === "player_died" || obj.type === "hit_building" || obj.type === "profile_save" || obj.type === "drag_monster" || obj.type === "drag_player") return;
+        if (!obj || obj.type === "state" || obj.type === "ping" || obj.type === "mode_request" || obj.type === "mode_vote" || obj.type === "mode_vote_cancel" || obj.type === "player_died" || obj.type === "hit_building" || obj.type === "profile_save" || obj.type === "drag_monster" || obj.type === "drag_player" || obj.type === "drag_release") return;
         if (obj.type === "leave") {
           relayOutbox = [];
           if (window.parent && window.parent !== window) {
@@ -1789,12 +1791,30 @@
         }
       } else if (msg.type === "forced_move") {
         const pl = game.player;
+        if (pl && msg.release) {
+          pl.rbcControlledTimer = 0;
+          pl.rbcControllerNick = "";
+          return;
+        }
         if (pl && !pl.dead && !isPvpProtected(pl)) {
           if (typeof msg.x === "number" && typeof msg.y === "number" && !WIRYE_MAP.isSolid(msg.x, msg.y, 10)) {
             pl.x = msg.x;
             pl.y = msg.y;
             pl.physVx = 0;
             pl.physVy = 0;
+            if (typeof msg.dir === "string") pl.dir = msg.dir;
+            if (typeof msg.lastFlipX === "boolean") pl.lastFlipX = msg.lastFlipX;
+            if (typeof msg.moving === "boolean") pl.moving = msg.moving;
+            if (typeof msg.lockMs === "number" && msg.lockMs > 0) {
+              const wasLocked = pl.rbcControlledTimer > 0;
+              pl.rbcControlledTimer = Math.max(pl.rbcControlledTimer, Math.ceil((msg.lockMs / 1000) * 60));
+              pl.rbcControllerNick = msg.fromNick || "이혜나";
+              pl.uDashTimer = 0;
+              pl.dodgeTimer = 0;
+              if (!wasLocked) {
+                addFloatText(pl.x, pl.y - 42, "🔴 적혈구 조종당함! (행동 불가)", "#FDA4AF", true);
+              }
+            }
             if (game.tick % 6 === 0) {
               game.effects.push({ type: "rbc_grab", x: pl.x, y: pl.y, r: 22, ang: 0, life: 10, maxLife: 10 });
             }
@@ -1882,6 +1902,8 @@
           pl.slowTimer = 0;
           pl.rbcCarryTimer = 0;
           pl.rbcCapture = null;
+          pl.rbcControlledTimer = 0;
+          pl.rbcControllerNick = "";
           pl.bombCoreGlow = 0;
           pl.physVx = 0;
           pl.physVy = 0;
@@ -1908,6 +1930,8 @@
           pl.slowTimer = 0;
           pl.rbcCarryTimer = 0;
           pl.rbcCapture = null;
+          pl.rbcControlledTimer = 0;
+          pl.rbcControllerNick = "";
           pl.bombCoreGlow = 0;
           if (pl.char && pl.char.id === "jeong_siwoo") {
             pl.ultCd = 0;
@@ -1932,6 +1956,10 @@
             pl.dead = true;
             pl.physVx = 0;
             pl.physVy = 0;
+            pl.rbcCarryTimer = 0;
+            pl.rbcCapture = null;
+            pl.rbcControlledTimer = 0;
+            pl.rbcControllerNick = "";
             if (msg.convertedToTeam) {
               pl.team = msg.convertedToTeam;
               pl.modeRole = "infected";
@@ -2367,7 +2395,7 @@
         lvl: 1, xp: 0, nextXp: 70, kills: 0,
         atkCd: 0, ultCd: 0, ultMaxCd: 3, stunTimer: 0, slowTimer: 0,
         giraffeTimer: 0, berserkTimer: 0, trailTimer: 0, trailAcc: 0,
-        rbcCarryTimer: 0, rbcCapture: null, bombCoreGlow: 0, selfDestructRespawnReset: false,
+        rbcCarryTimer: 0, rbcCapture: null, rbcControlledTimer: 0, rbcControllerNick: "", bombCoreGlow: 0, selfDestructRespawnReset: false,
         trailLastX: WIRYE_MAP.SPAWN_X, trailLastY: WIRYE_MAP.SPAWN_Y,
         dodgeTimer: 0, dashVx: 0, dashVy: 0,
         uDashTimer: 0, uDashCd: 0, uDashMaxCd: 30, uDashVx: 0, uDashVy: 0,
@@ -2428,10 +2456,20 @@
       const viewW = W / zoom;
       const viewH = H / zoom;
       const pl = game.player;
+      let focusX = pl.x, focusY = pl.y;
+      if (pl.rbcCapture && pl.rbcCarryTimer > 0) {
+        const capTgt = pl.rbcCapture.kind === "monster"
+          ? game.monsters.find(m => m.id === pl.rbcCapture.id)
+          : remotePlayers.get(pl.rbcCapture.id);
+        if (capTgt) {
+          focusX = capTgt.x;
+          focusY = capTgt.y;
+        }
+      }
       const maxCamX = Math.max(0, WIRYE_MAP.WORLD_W - viewW);
       const maxCamY = Math.max(0, WIRYE_MAP.WORLD_H - viewH);
-      const baseCamX = viewW >= WIRYE_MAP.WORLD_W ? (WIRYE_MAP.WORLD_W - viewW) / 2 : Math.max(0, Math.min(maxCamX, pl.x - viewW / 2));
-      const baseCamY = viewH >= WIRYE_MAP.WORLD_H ? (WIRYE_MAP.WORLD_H - viewH) / 2 : Math.max(0, Math.min(maxCamY, pl.y - viewH / 2));
+      const baseCamX = viewW >= WIRYE_MAP.WORLD_W ? (WIRYE_MAP.WORLD_W - viewW) / 2 : Math.max(0, Math.min(maxCamX, focusX - viewW / 2));
+      const baseCamY = viewH >= WIRYE_MAP.WORLD_H ? (WIRYE_MAP.WORLD_H - viewH) / 2 : Math.max(0, Math.min(maxCamY, focusY - viewH / 2));
       return { camX: baseCamX, camY: baseCamY, viewW, viewH, zoom };
     }
 
@@ -2551,10 +2589,10 @@
     }
 
     const MONSTER_TYPES = [
-      { kind: "slime", name: "변이 슬라임", hp: 155, dmg: 34, xp: 30, r: 16 },
-      { kind: "wolf", name: "촉수 마견", hp: 230, dmg: 50, xp: 50, r: 18 },
-      { kind: "golem", name: "균열 골렘", hp: 390, dmg: 72, xp: 90, r: 22 },
-      { kind: "boss", name: "거대 랍스터 괴수", hp: 1500, dmg: 105, xp: 360, r: 34 }
+      { kind: "slime", name: "변이 슬라임", hp: 280, dmg: 56, xp: 35, r: 16 },
+      { kind: "wolf", name: "촉수 마견", hp: 420, dmg: 82, xp: 60, r: 18 },
+      { kind: "golem", name: "균열 골렘", hp: 720, dmg: 118, xp: 110, r: 22 },
+      { kind: "boss", name: "거대 랍스터 괴수", hp: 2800, dmg: 165, xp: 450, r: 34 }
     ];
 
     function pushLocalMonster(mx, my) {
@@ -3058,7 +3096,7 @@
 
     function triggerUniversalDash() {
       const pl = game.player;
-      if (!gameRunning || isAnyModalOpen() || isMatchInputFrozen() || pl.dead || pl.stunTimer > 0 || pl.uDashCd > 0) return;
+      if (!gameRunning || isAnyModalOpen() || isMatchInputFrozen() || pl.dead || pl.stunTimer > 0 || pl.rbcControlledTimer > 0 || (pl.rbcCapture && pl.rbcCarryTimer > 0) || pl.uDashCd > 0) return;
 
       const cfg = MOVEMENT_CONFIG.player;
       const { mx, my } = getMoveInputVector();
@@ -3312,19 +3350,44 @@
                 if (dist <= bestD) { bestD = dist; picked = rp; pickedKind = "player"; }
               }
               if (picked) {
-                pl.rbcCapture = { kind: pickedKind, id: picked.id };
-                pl.rbcCarryTimer = 150;
-                if (pickedKind === "monster") damageMonster(picked, d(45));
-                else damageRemotePlayer(picked, d(45), { via: "homing" });
+                pl.rbcCapture = {
+                  kind: pickedKind,
+                  id: picked.id,
+                  nick: picked.nick || picked.name || "대상",
+                  x: picked.x,
+                  y: picked.y,
+                  dir: picked.dir || "down",
+                  lastFlipX: !!picked.lastFlipX,
+                  moving: false
+                };
+                pl.rbcCarryTimer = 180;
+                if (onlineMode) {
+                  if (pickedKind === "monster") {
+                    wsSend({ type: "drag_monster", mid: picked.id, x: Math.round(picked.x), y: Math.round(picked.y), lockMs: 360 });
+                  } else {
+                    wsSend({
+                      type: "drag_player",
+                      targetId: picked.id,
+                      x: Math.round(picked.x),
+                      y: Math.round(picked.y),
+                      dir: picked.dir || "down",
+                      lastFlipX: !!picked.lastFlipX,
+                      moving: false,
+                      lockMs: 360
+                    });
+                  }
+                }
                 game.effects.push({ type: "rbc_grab", x: picked.x, y: picked.y, r: 28, ang, life: 16, maxLife: 16 });
                 VFX_ENGINE.addShake(game.vfx, 4.5, dx, dy);
-                addFloatText(pl.x, pl.y - 42, "🔴 적혈구 포획! (무적 조종)", "#FDA4AF", true);
+                VFX_ENGINE.spawnHitSparks(game.particles, picked.x, picked.y, "#F43F5E", 10, 4.5);
+                addFloatText(picked.x, picked.y - 42, "🔴 적혈구 시점 조종! (방향키 이동 · 무적)", "#FDA4AF", true);
               } else {
-                pl.rbcCarryTimer = Math.max(pl.rbcCarryTimer || 0, 45);
+                pl.rbcCapture = null;
+                pl.rbcCarryTimer = 0;
                 game.effects.push({ type: "rbc_grab", x: pl.x + dx * 38, y: pl.y + dy * 38, r: 26, ang, life: 16, maxLife: 16 });
-                addFloatText(pl.x, pl.y - 42, "🔴 적혈구 전개 (무적)", "#FDA4AF");
+                VFX_ENGINE.spawnHitSparks(game.particles, pl.x + dx * 24, pl.y + dy * 24, "#F43F5E", 8, 4.0);
+                addFloatText(pl.x, pl.y - 42, "🔴 적혈구 (범위 내 대상 없음)", "#FDA4AF");
               }
-              VFX_ENGINE.spawnHitSparks(game.particles, pl.x + dx * 24, pl.y + dy * 24, "#F43F5E", 10, 4.5);
             } else if (cell === "wbc") {
               for (let k = -1; k <= 1; k++) {
                 const a = ang + k * 0.42;
@@ -3621,7 +3684,7 @@
 
     function tryFireAttack(isUlt, opts = {}) {
       const pl = game.player;
-      if (!gameRunning || isAnyModalOpen() || isMatchInputFrozen() || pl.dead || pl.stunTimer > 0) return false;
+      if (!gameRunning || isAnyModalOpen() || isMatchInputFrozen() || pl.dead || pl.stunTimer > 0 || pl.rbcControlledTimer > 0 || (pl.rbcCapture && pl.rbcCarryTimer > 0)) return false;
       if (isUlt && pl.ultCd > 0) return false;
       if (!isUlt && pl.atkCd > 0) return false;
 
@@ -3719,7 +3782,7 @@
 
         pad.addEventListener("pointerdown", e => {
           if (e.pointerType === "touch") { inputMode = "touch"; applyInputModeUI(); }
-          if (isAnyModalOpen() || isMatchInputFrozen() || game.player.dead || game.player.stunTimer > 0) return;
+          if (isAnyModalOpen() || isMatchInputFrozen() || game.player.dead || game.player.stunTimer > 0 || game.player.rbcControlledTimer > 0 || (game.player.rbcCapture && game.player.rbcCarryTimer > 0)) return;
           if ((isUlt && game.player.ultCd > 0) || (!isUlt && game.player.atkCd > 0)) return;
           pid = e.pointerId; pad.setPointerCapture(e.pointerId);
           updateAim(e.clientX, e.clientY);
@@ -3728,7 +3791,7 @@
         const release = e => {
           if (e.pointerId !== pid) return;
           pid = null; knob.style.transform = "translate(0,0)";
-          if (isAnyModalOpen() || isMatchInputFrozen() || game.player.dead) {
+          if (isAnyModalOpen() || isMatchInputFrozen() || game.player.dead || game.player.rbcControlledTimer > 0 || (game.player.rbcCapture && game.player.rbcCarryTimer > 0)) {
             game.aim.active = false;
             return;
           }
@@ -4007,6 +4070,18 @@
       if (el && hudCache[k] !== h) { hudCache[k] = h; el.classList.toggle("hidden", h); }
     }
 
+    function releaseRbcCapture() {
+      const pl = game && game.player;
+      if (!pl) return;
+      const cap = pl.rbcCapture;
+      if (cap && onlineMode) {
+        if (cap.kind === "monster") wsSend({ type: "drag_release", mid: cap.id });
+        else if (cap.kind === "player") wsSend({ type: "drag_release", targetId: cap.id });
+      }
+      pl.rbcCapture = null;
+      pl.rbcCarryTimer = 0;
+    }
+
     function updateGame() {
       game.tick++;
       const pl = game.player;
@@ -4035,8 +4110,9 @@
         if (pl.slowTimer > 0) pl.slowTimer--;
         if (pl.giraffeTimer > 0) pl.giraffeTimer--;
         if (pl.berserkTimer > 0) pl.berserkTimer--;
+        if (pl.rbcControlledTimer > 0) pl.rbcControlledTimer--;
         if (pl.rbcCarryTimer > 0) {
-          if (--pl.rbcCarryTimer === 0) pl.rbcCapture = null;
+          if (--pl.rbcCarryTimer === 0) releaseRbcCapture();
         }
         if (pl.bombCoreGlow > 0) pl.bombCoreGlow = Math.max(0, pl.bombCoreGlow - 0.04);
 
@@ -4045,14 +4121,96 @@
           if (pl.giraffeTimer > 0) VFX_ENGINE.spawnHitSparks(game.particles, pl.x + (Math.random() - 0.5) * 28, pl.y + 8, "#FACC15", 1, 2.2);
         }
 
-        if (inputMode === "pc" && !isAnyModalOpen() && !isMatchInputFrozen() && !(ch.basic && ch.basic.disabled) && (game.mouse.leftDown || game.codes["KeyE"]) && pl.atkCd === 0 && pl.stunTimer === 0) {
+        if (inputMode === "pc" && !isAnyModalOpen() && !isMatchInputFrozen() && !(pl.rbcControlledTimer > 0) && !(pl.rbcCapture && pl.rbcCarryTimer > 0) && !(ch.basic && ch.basic.disabled) && (game.mouse.leftDown || game.codes["KeyE"]) && pl.atkCd === 0 && pl.stunTimer === 0) {
           tryFireAttack(false, { source: game.codes["KeyE"] && !game.mouse.leftDown ? "key" : "mouse" });
         }
 
         const prevFlipX = pl.lastFlipX;
         const wasDashing = pl.uDashTimer > 0 || pl.dodgeTimer > 0;
         let vx = 0, vy = 0;
-        if (pl.stunTimer === 0 && !isAnyModalOpen() && !isMatchInputFrozen()) {
+
+        if (pl.rbcControlledTimer > 0) {
+          // Victim possessed by enemy RBC: cannot self-move, cast, or dash
+          pl.uDashTimer = 0;
+          pl.dodgeTimer = 0;
+        } else if (pl.rbcCapture && pl.rbcCarryTimer > 0 && !isMatchInputFrozen()) {
+          // Lee Hyena POV possession: own body stays stationary & invulnerable, inputs steer captured target direction only
+          pl.moving = false;
+          pl.uDashTimer = 0;
+          pl.dodgeTimer = 0;
+          const cap = pl.rbcCapture;
+          const { mx, my } = getMoveInputVector();
+          const len = Math.hypot(mx, my);
+          let kept = false;
+
+          if (cap.kind === "monster") {
+            const m = game.monsters.find(mm => mm.id === cap.id);
+            if (m && canDamageMonster(m) && !m.stationary) {
+              kept = true;
+              const ctrlSpd = Math.max(3.6, (m.spd || 2.4) * 1.55);
+              if (len > plCfg.inputDeadzone) {
+                const tvx = (mx / Math.max(1, len)) * ctrlSpd;
+                const tvy = (my / Math.max(1, len)) * ctrlSpd;
+                moveWithSlide(m, tvx, tvy, isSolid, (m.r || 16) * 0.65);
+                if (matchState.phase !== "open_world" && matchState.arena && window.GAME_MODES) {
+                  const cl = GAME_MODES.clampToArena(matchState.arena, m.x, m.y, m.r || 18);
+                  if (cl.clamped) { m.x = cl.x; m.y = cl.y; }
+                }
+                if (Math.abs(tvx) > 0.15) m.lastFlipX = tvx < 0;
+                m.animPhase = (typeof m.animPhase === "number" ? m.animPhase : 0) + 0.22;
+              }
+              m.vx = 0; m.vy = 0;
+              m.stun = Math.max(m.stun || 0, 10);
+              cap.x = m.x; cap.y = m.y;
+              if (onlineMode && game.tick % 2 === 0) {
+                wsSend({ type: "drag_monster", mid: m.id, x: Math.round(m.x), y: Math.round(m.y), lockMs: 320 });
+              }
+            }
+          } else if (cap.kind === "player") {
+            const rp = remotePlayers.get(cap.id);
+            if (rp && canDamageRemotePlayer(rp)) {
+              kept = true;
+              const targetChar = CHARACTERS.find(c => c.id === rp.charId) || CHARACTERS[0];
+              const ctrlSpd = getPlayerMoveSpeed({ char: targetChar });
+              if (len > plCfg.inputDeadzone) {
+                const tvx = (mx / Math.max(1, len)) * ctrlSpd;
+                const tvy = (my / Math.max(1, len)) * ctrlSpd;
+                moveWithSlide(cap, tvx, tvy, isSolid, plCfg.collisionRadius);
+                if (matchState.phase !== "open_world" && matchState.arena && window.GAME_MODES) {
+                  const cl = GAME_MODES.clampToArena(matchState.arena, cap.x, cap.y, 12);
+                  if (cl.clamped) { cap.x = cl.x; cap.y = cl.y; }
+                }
+                cap.moving = true;
+                if (Math.abs(tvx) > 0.15) cap.lastFlipX = tvx < 0;
+                if (Math.abs(tvx) > Math.abs(tvy)) cap.dir = tvx > 0 ? "right" : "left";
+                else cap.dir = tvy > 0 ? "down" : "up";
+              } else {
+                cap.moving = false;
+              }
+              rp.x = cap.x; rp.y = cap.y;
+              rp.tx = cap.x; rp.ty = cap.y;
+              rp.dir = cap.dir; rp.lastFlipX = !!cap.lastFlipX; rp.moving = !!cap.moving;
+              if (onlineMode && game.tick % 2 === 0) {
+                wsSend({
+                  type: "drag_player",
+                  targetId: rp.id,
+                  x: Math.round(cap.x),
+                  y: Math.round(cap.y),
+                  dir: cap.dir,
+                  lastFlipX: !!cap.lastFlipX,
+                  moving: !!cap.moving,
+                  lockMs: 320
+                });
+              }
+            }
+          }
+
+          if (!kept) {
+            releaseRbcCapture();
+          } else if (game.tick % 8 === 0) {
+            game.effects.push({ type: "rbc_grab", x: cap.x, y: cap.y, r: 22, ang: 0, life: 12, maxLife: 12 });
+          }
+        } else if (pl.stunTimer === 0 && !isAnyModalOpen() && !isMatchInputFrozen()) {
           const { mx, my } = getMoveInputVector();
           const len = Math.hypot(mx, my);
           const spd = getPlayerMoveSpeed(pl) * getModeSpeedMult(pl);
@@ -4102,46 +4260,6 @@
               }
             }
           });
-        }
-        if (pl.rbcCapture && pl.rbcCarryTimer > 0 && !isMatchInputFrozen()) {
-          const mvLen = Math.hypot(vx, vy);
-          let cxDir = 1, cyDir = 0;
-          if (mvLen > 0.2) { cxDir = vx / mvLen; cyDir = vy / mvLen; }
-          else {
-            const dMap = { right: [1, 0], left: [-1, 0], down: [0, 1], up: [0, -1] };
-            [cxDir, cyDir] = dMap[pl.dir] || [1, 0];
-          }
-          let capX = pl.x + cxDir * 36;
-          let capY = pl.y + cyDir * 36;
-          if (isSolid(capX, capY, 12)) { capX = pl.x; capY = pl.y; }
-          let kept = false;
-          if (pl.rbcCapture.kind === "monster") {
-            const m = game.monsters.find(mm => mm.id === pl.rbcCapture.id);
-            if (m && canDamageMonster(m) && !m.stationary) {
-              kept = true;
-              m.x = capX; m.y = capY; m.vx = 0; m.vy = 0;
-              if (onlineMode && game.tick % 2 === 0) {
-                wsSend({ type: "drag_monster", mid: m.id, x: Math.round(capX), y: Math.round(capY) });
-              }
-              if (game.tick % 20 === 0) damageMonster(m, 14);
-            }
-          } else if (pl.rbcCapture.kind === "player") {
-            const rp = remotePlayers.get(pl.rbcCapture.id);
-            if (rp && canDamageRemotePlayer(rp)) {
-              kept = true;
-              rp.x += (capX - rp.x) * 0.45;
-              rp.y += (capY - rp.y) * 0.45;
-              if (onlineMode && game.tick % 2 === 0) {
-                wsSend({ type: "drag_player", targetId: rp.id, x: Math.round(capX), y: Math.round(capY) });
-              }
-              if (game.tick % 24 === 0) damageRemotePlayer(rp, 14, { via: "homing" });
-            }
-          }
-          if (!kept) {
-            pl.rbcCapture = null;
-          } else if (game.tick % 7 === 0) {
-            game.effects.push({ type: "rbc_grab", x: capX, y: capY, r: 22, ang: Math.atan2(cyDir, cxDir), life: 12, maxLife: 12 });
-          }
         }
         pl.lastVx = vx;
         pl.lastVy = vy;
@@ -4263,7 +4381,8 @@
       if (simMonsters && game.tick % 120 === 0) maintainLocalMonsters();
 
       for (const rp of remotePlayers.values()) {
-        if (typeof rp.tx === "number" && typeof rp.ty === "number") {
+        const isControlledLocalTarget = !!(pl.rbcCapture && pl.rbcCapture.kind === "player" && pl.rbcCapture.id === rp.id && pl.rbcCarryTimer > 0);
+        if (!isControlledLocalTarget && typeof rp.tx === "number" && typeof rp.ty === "number") {
           if (isRelayNet) {
             rp.snapAge = (rp.snapAge || 0) + 1;
             if (rp.moving && rp.snapAge < 22 && ((rp.tvx || 0) !== 0 || (rp.tvy || 0) !== 0)) {
@@ -4355,9 +4474,9 @@
           if (m.slamCd > 0) m.slamCd--;
           if (m.slamCd <= 0 && dist <= 230) {
             m.slamCd = 330;
-            game.effects.push({ type: "bossSlam", x: m.x, y: m.y, r: 135, life: 36, maxLife: 36, dmg: 95 });
+            game.effects.push({ type: "bossSlam", x: m.x, y: m.y, r: 135, life: 36, maxLife: 36, dmg: 150 });
             if (isRelayNet) {
-              wsSend({ type: "boss_slam", x: Math.round(m.x), y: Math.round(m.y), r: 135, dmg: 95 });
+              wsSend({ type: "boss_slam", x: Math.round(m.x), y: Math.round(m.y), r: 135, dmg: 150 });
             }
           }
         }
@@ -4702,9 +4821,8 @@
                         m.x = pt.x; m.y = pt.y; m.vx = 0; m.vy = 0;
                       }
                       if (onlineMode && game.tick % 3 === 0) {
-                        wsSend({ type: "drag_monster", mid: m.id, x: Math.round(m.x), y: Math.round(m.y) });
+                        wsSend({ type: "drag_monster", mid: m.id, x: Math.round(m.x), y: Math.round(m.y), lockMs: 180 });
                       }
-                      if (game.tick % 24 === 0) damageMonster(m, 16);
                     }
                   } else if (c.carryKind === "player") {
                     const rp = remotePlayers.get(c.carryId);
@@ -4713,9 +4831,8 @@
                       rp.x += (pt.x - rp.x) * 0.45;
                       rp.y += (pt.y - rp.y) * 0.45;
                       if (onlineMode && game.tick % 3 === 0) {
-                        wsSend({ type: "drag_player", targetId: rp.id, x: Math.round(pt.x), y: Math.round(pt.y) });
+                        wsSend({ type: "drag_player", targetId: rp.id, x: Math.round(pt.x), y: Math.round(pt.y), lockMs: 180 });
                       }
-                      if (game.tick % 28 === 0) damageRemotePlayer(rp, 16, { via: "homing" });
                     }
                   }
                   if (!activeCarry) {
@@ -4951,8 +5068,14 @@
       if (pl.berserkTimer > 0) setHudText("bB", hudEls.buffBerserk, `🔥 광폭화 ${(pl.berserkTimer / 60).toFixed(1)}s`);
       setHudHidden("bTHide", hudEls.buffTrail, !(pl.trailTimer > 0));
       if (pl.trailTimer > 0) setHudText("bT", hudEls.buffTrail, `✨ 분신 전개 ${(pl.trailTimer / 60).toFixed(1)}s`);
-      setHudHidden("bRHide", hudEls.buffRbc, !(pl.rbcCarryTimer > 0));
-      if (pl.rbcCarryTimer > 0) setHudText("bR", hudEls.buffRbc, `🔴 적혈구 포획·무적 ${(pl.rbcCarryTimer / 60).toFixed(1)}s`);
+      const rbcControlledOn = pl.rbcControlledTimer > 0;
+      const rbcControllingOn = !!(pl.rbcCapture && pl.rbcCarryTimer > 0);
+      setHudHidden("bRHide", hudEls.buffRbc, !(rbcControlledOn || rbcControllingOn));
+      if (rbcControlledOn) {
+        setHudText("bR", hudEls.buffRbc, `🔴 적혈구 조종당함 (행동 불가)`);
+      } else if (rbcControllingOn) {
+        setHudText("bR", hudEls.buffRbc, `🔴 시점 조종 (${pl.rbcCapture.nick}) · 무적 ${(pl.rbcCarryTimer / 60).toFixed(1)}s`);
+      }
       setHudHidden("bSHide", hudEls.buffSlow, !(pl.slowTimer > 0));
       if (pl.slowTimer > 0) setHudText("bS", hudEls.buffSlow, `둔화 ${(pl.slowTimer / 60).toFixed(1)}s`);
 
@@ -5272,6 +5395,17 @@
             if (rp.rbcCarry) {
               VFX_ENGINE.drawPlayerAuras(ctx, { x: rp.x, y: rp.y, rbcCarry: true }, game.tick);
             }
+            const isLocalCap = !!(pl.rbcCapture && pl.rbcCapture.kind === "player" && pl.rbcCapture.id === rp.id && pl.rbcCarryTimer > 0);
+            if (rp.rbcControlled || isLocalCap) {
+              ctx.save();
+              ctx.globalCompositeOperation = "lighter";
+              ctx.strokeStyle = "#F43F5E";
+              ctx.lineWidth = 2.6;
+              ctx.beginPath();
+              ctx.ellipse(rp.x, rp.y + 10, 26, 12, 0, 0, Math.PI * 2);
+              ctx.stroke();
+              ctx.restore();
+            }
             ctx.save();
             if (rp.dodge || rp.dashing) ctx.globalAlpha = 0.58;
             drawCharHiRes(ctx, ch, Math.round(rp.x - 24 * sc), Math.round(rp.y - oyOff * sc), sc, rp.dir || "down", step, game.tick, {
@@ -5295,6 +5429,9 @@
             ctx.fillRect(Math.round(rp.x - 24), Math.round(topY + 1), Math.max(0, Math.round(48 * (rp.hp / (rp.maxHp || 1000)))), 4);
             const rLabel = st ? `[${st.badge}] ${rp.nick}` : `${rp.nick} Lv.${rp.lvl || 1}`;
             drawNameplate(rp.x, topY - 3, rLabel, st ? st.color : "#86EFAC", false);
+            if (isLocalCap || rp.rbcControlled) {
+              drawNameplate(rp.x, topY - 21, isLocalCap ? "🔴 시점 조종 중" : "🔴 조종당함", "#FDA4AF", false);
+            }
           }
         });
       }
@@ -5346,23 +5483,27 @@
               MODE_CLIENT.drawTeamFootRing(ctx, pl.x, pl.y, sc, pl.team, { shield: pl.shield, blessed: pl.blessed, awakened: pl.awakened }, game.tick);
             }
             VFX_ENGINE.drawPlayerAuras(ctx, pl, game.tick);
-            if (pl.rbcCapture) {
-              const capTgt = pl.rbcCapture.kind === "monster"
-                ? game.monsters.find(m => m.id === pl.rbcCapture.id)
-                : remotePlayers.get(pl.rbcCapture.id);
-              if (capTgt) {
+            if (pl.rbcControlledTimer > 0) {
+              ctx.save();
+              ctx.globalCompositeOperation = "lighter";
+              ctx.strokeStyle = "#F43F5E";
+              ctx.lineWidth = 3;
+              ctx.beginPath();
+              ctx.ellipse(pl.x, pl.y + 10, 27, 13, 0, 0, Math.PI * 2);
+              ctx.stroke();
+              ctx.restore();
+            } else if (pl.rbcCapture && pl.rbcCapture.kind === "monster" && pl.rbcCarryTimer > 0) {
+              const capMon = game.monsters.find(m => m.id === pl.rbcCapture.id);
+              if (capMon) {
                 ctx.save();
                 ctx.globalCompositeOperation = "lighter";
-                ctx.strokeStyle = "rgba(244, 63, 94, 0.85)";
-                ctx.lineWidth = 4;
+                ctx.strokeStyle = "#F43F5E";
+                ctx.lineWidth = 2.6;
                 ctx.beginPath();
-                ctx.moveTo(pl.x, pl.y - 6);
-                ctx.lineTo(capTgt.x, capTgt.y - 6);
-                ctx.stroke();
-                ctx.strokeStyle = "#FFE4E6";
-                ctx.lineWidth = 1.6;
+                ctx.ellipse(capMon.x, capMon.y + 10, (capMon.r || 16) + 10, 12, 0, 0, Math.PI * 2);
                 ctx.stroke();
                 ctx.restore();
+                drawNameplate(capMon.x, capMon.y - 54, "🔴 시점 조종 중", "#FDA4AF", false);
               }
             }
             ctx.save();
@@ -5383,8 +5524,10 @@
             if (matchState.phase !== "open_world" && pl.relicId && window.MODE_CLIENT) {
               MODE_CLIENT.drawCarriedRelicBadge(ctx, pl.x, pl.y, pl.relicId, game.tick);
             }
-            const selfLabel = st ? `[${st.badge}] ${pl.nick}` : pl.nick;
-            drawNameplate(pl.x, pl.y - (isGiraffe ? 90 : 48), selfLabel, st ? st.color : "#FFFFFF", false);
+            const selfLabel = pl.rbcControlledTimer > 0
+              ? `🔴 조종당함 (${pl.nick})`
+              : (st ? `[${st.badge}] ${pl.nick}` : pl.nick);
+            drawNameplate(pl.x, pl.y - (isGiraffe ? 90 : 48), selfLabel, pl.rbcControlledTimer > 0 ? "#FDA4AF" : (st ? st.color : "#FFFFFF"), false);
           }
         });
       }
@@ -5753,7 +5896,7 @@
       pl.atkCd = 0; pl.ultCd = 0; pl.ultMaxCd = getUltMaxCdFrames(pl);
       pl.stunTimer = 0; pl.slowTimer = 0;
       pl.giraffeTimer = 0; pl.berserkTimer = 0; pl.trailTimer = 0; pl.trailAcc = 0;
-      pl.rbcCarryTimer = 0; pl.rbcCapture = null; pl.bombCoreGlow = 0; pl.selfDestructRespawnReset = false;
+      pl.rbcCarryTimer = 0; pl.rbcCapture = null; pl.rbcControlledTimer = 0; pl.rbcControllerNick = ""; pl.bombCoreGlow = 0; pl.selfDestructRespawnReset = false;
       pl.trailLastX = pl.x; pl.trailLastY = pl.y;
       pl.dodgeTimer = 0;
       pl.uDashTimer = 0; pl.uDashCd = 0;
@@ -5808,6 +5951,7 @@
     document.getElementById("btn-switch").onclick = () => {
       closeTpMenu();
       closeModeModal();
+      if (typeof releaseRbcCapture === "function") releaseRbcCapture();
       gameRunning = false;
       game.codes = {};
       game.mouse.leftDown = false;
@@ -5826,7 +5970,7 @@
       pl.physVx = 0; pl.physVy = 0;
       pl.hp = pl.maxHp; pl.lagHpPct = 100;
       pl.stunTimer = 0; pl.slowTimer = 0;
-      pl.rbcCarryTimer = 0; pl.rbcCapture = null; pl.bombCoreGlow = 0;
+      pl.rbcCarryTimer = 0; pl.rbcCapture = null; pl.rbcControlledTimer = 0; pl.rbcControllerNick = ""; pl.bombCoreGlow = 0;
       if (pl.char && pl.char.id === "jeong_siwoo") {
         pl.ultCd = 0;
         pl.selfDestructRespawnReset = false;
@@ -5957,6 +6101,8 @@
       isPaused: () => externalPaused,
       findAutoAimTarget,
       tryFireAttack,
+      triggerUniversalDash,
+      getCamera,
       setNextHyenaCell: (k) => { game.player._nextHyenaCell = k || null; },
       physics: game.physics,
       WIRYE_MAP,

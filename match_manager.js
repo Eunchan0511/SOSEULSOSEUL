@@ -727,12 +727,14 @@ function createMatchManager(deps) {
     if (match.phase === "countdown" || match.phase === "ended") return;
     if (msg.tid === attackerClient.id) return;
 
+    const now = nowFn();
+    if (attacker.rbcControlledUntil > now) return;
+
     const targetClient = clients.get(msg.tid);
     const target = targetClient && targetClient.player;
     if (!target || target.dead) return;
     if (isSameTeam(attacker, target)) return;
 
-    const now = nowFn();
     if (isPvpProtected(target.x, target.y, target, now)) return;
 
     const allowGlobal = msg.via === "global_beam" && (attacker.charId === "kim_hyunseung" || attacker.charId === "choi_yul");
@@ -776,7 +778,7 @@ function createMatchManager(deps) {
     const tx = Number(msg.x);
     const ty = Number(msg.y);
     if (!Number.isFinite(tx) || !Number.isFinite(ty)) return;
-    if (Math.hypot(tx - attacker.x, ty - attacker.y) > 900) return;
+    if (Math.hypot(tx - attacker.x, ty - attacker.y) > 2400) return;
 
     const clamped = (match.phase === "active" && match.arena)
       ? GAME_MODES.clampToArena(match.arena, tx, ty, 12)
@@ -784,16 +786,38 @@ function createMatchManager(deps) {
           x: Math.max(20, Math.min(WIRYE_MAP.WORLD_W - 20, tx)),
           y: Math.max(20, Math.min(WIRYE_MAP.WORLD_H - 20, ty))
         };
+    const lockMs = Math.max(0, Math.min(600, Number(msg.lockMs) || 320));
     target.x = clamped.x;
     target.y = clamped.y;
-    target.serverTeleportUntil = now + 450;
+    if (typeof msg.dir === "string") target.dir = msg.dir;
+    if (typeof msg.lastFlipX === "boolean") target.lastFlipX = msg.lastFlipX;
+    if (typeof msg.moving === "boolean") target.moving = msg.moving;
+    target.serverTeleportUntil = now + 500;
+    target.rbcControlledUntil = now + lockMs;
+    target.rbcControlledBy = attackerClient.id;
     target.lastHitBy = { id: attackerClient.id, nick: attacker.nick, team: attacker.team, at: now };
     sendTo(targetClient.id, {
       type: "forced_move",
       fromId: attackerClient.id,
+      fromNick: attacker.nick,
       x: clamped.x,
-      y: clamped.y
+      y: clamped.y,
+      dir: target.dir,
+      lastFlipX: target.lastFlipX,
+      moving: target.moving,
+      lockMs
     });
+  }
+
+  function handlePlayerDragRelease(attackerClient, msg) {
+    const targetClient = msg && msg.targetId ? clients.get(msg.targetId) : null;
+    const target = targetClient && targetClient.player;
+    if (!target) return;
+    if (attackerClient && target.rbcControlledBy === attackerClient.id) {
+      target.rbcControlledUntil = 0;
+      target.rbcControlledBy = null;
+      sendTo(targetClient.id, { type: "forced_move", fromId: attackerClient.id, release: true });
+    }
   }
 
   function dropRelicOfPlayer(playerId, x, y) {
@@ -818,7 +842,16 @@ function createMatchManager(deps) {
 
     victim.dead = true;
     victim.hp = 0;
+    victim.rbcControlledUntil = 0;
+    victim.rbcControlledBy = null;
     const now = nowFn();
+    for (const c of clients.values()) {
+      if (c.player && c.player.rbcControlledBy === victimClient.id) {
+        c.player.rbcControlledUntil = 0;
+        c.player.rbcControlledBy = null;
+        sendTo(c.id, { type: "forced_move", fromId: victimClient.id, release: true });
+      }
+    }
 
     if (victim.relicId) {
       dropRelicOfPlayer(victimClient.id, victim.x, victim.y);
@@ -1140,6 +1173,13 @@ function createMatchManager(deps) {
   }
 
   function onPlayerLeave(clientId, prevPlayer) {
+    for (const c of clients.values()) {
+      if (c.player && c.player.rbcControlledBy === clientId) {
+        c.player.rbcControlledUntil = 0;
+        c.player.rbcControlledBy = null;
+        sendTo(c.id, { type: "forced_move", fromId: clientId, release: true });
+      }
+    }
     if (match.phase === "open_world") return;
     if (prevPlayer && prevPlayer.relicId) {
       dropRelicOfPlayer(clientId, prevPlayer.x, prevPlayer.y);
@@ -1241,11 +1281,14 @@ function createMatchManager(deps) {
       }
     }
 
-    p.x = nextX;
-    p.y = nextY;
-    p.dir = msg.dir || p.dir;
-    if (typeof msg.lastFlipX === "boolean") p.lastFlipX = msg.lastFlipX;
-    p.moving = !!msg.moving;
+    const isControlled = p.rbcControlledUntil > now;
+    if (!isControlled) {
+      p.x = nextX;
+      p.y = nextY;
+      p.dir = msg.dir || p.dir;
+      if (typeof msg.lastFlipX === "boolean") p.lastFlipX = msg.lastFlipX;
+      p.moving = !!msg.moving;
+    }
     p.hp = Number(msg.hp) ?? p.hp;
     p.maxHp = Number(msg.maxHp) || p.maxHp;
     p.lvl = match.phase === "active" ? 1 : (Number(msg.lvl) || 1);
@@ -1259,6 +1302,10 @@ function createMatchManager(deps) {
       handlePlayerDeath(client, "state_sync");
     } else if (match.phase === "open_world") {
       p.dead = !!msg.dead;
+      if (p.dead) {
+        p.rbcControlledUntil = 0;
+        p.rbcControlledBy = null;
+      }
     }
     return true;
   }
@@ -1719,6 +1766,7 @@ function createMatchManager(deps) {
     onPlayerState,
     handlePlayerHit,
     handlePlayerDrag,
+    handlePlayerDragRelease,
     handlePlayerDeath,
     handleHealAlly,
     onMonsterDamaged,

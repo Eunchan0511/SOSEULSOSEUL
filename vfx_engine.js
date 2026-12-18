@@ -1725,7 +1725,9 @@
 
     if (pl && !pl.dead) {
       let edgeColor = null;
-      if (pl.berserkTimer > 0) edgeColor = "rgba(244, 63, 94, 0.34)";
+      if (pl.rbcControlledTimer > 0) edgeColor = "rgba(244, 63, 94, 0.52)";
+      else if (pl.rbcCapture && pl.rbcCarryTimer > 0) edgeColor = "rgba(251, 113, 133, 0.44)";
+      else if (pl.berserkTimer > 0) edgeColor = "rgba(244, 63, 94, 0.34)";
       else if (pl.giraffeTimer > 0) edgeColor = "rgba(250, 204, 21, 0.28)";
       else if (pl.trailTimer > 0 || pl.uDashTimer > 0) edgeColor = "rgba(34, 211, 238, 0.30)";
 

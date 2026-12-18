@@ -167,10 +167,10 @@ function isTooCloseToMonster(mx, my, minDist = 340) {
 }
 
 const MONSTER_TYPES = [
-  { kind: "slime", name: "변이 슬라임", hp: 155, dmg: 34, spd: MOVEMENT_CONFIG.getMonsterSpeed("slime", 2.05), xp: 30, r: 16 },
-  { kind: "wolf", name: "촉수 마견", hp: 230, dmg: 50, spd: MOVEMENT_CONFIG.getMonsterSpeed("wolf", 2.75), xp: 50, r: 18 },
-  { kind: "golem", name: "균열 골렘", hp: 390, dmg: 72, spd: MOVEMENT_CONFIG.getMonsterSpeed("golem", 1.65), xp: 90, r: 22 },
-  { kind: "boss", name: "거대 랍스터 괴수", hp: 1500, dmg: 105, spd: MOVEMENT_CONFIG.getMonsterSpeed("boss", 2.3), xp: 360, r: 34 }
+  { kind: "slime", name: "변이 슬라임", hp: 280, dmg: 56, spd: MOVEMENT_CONFIG.getMonsterSpeed("slime", 2.05), xp: 35, r: 16 },
+  { kind: "wolf", name: "촉수 마견", hp: 420, dmg: 82, spd: MOVEMENT_CONFIG.getMonsterSpeed("wolf", 2.75), xp: 60, r: 18 },
+  { kind: "golem", name: "균열 골렘", hp: 720, dmg: 118, spd: MOVEMENT_CONFIG.getMonsterSpeed("golem", 1.65), xp: 110, r: 22 },
+  { kind: "boss", name: "거대 랍스터 괴수", hp: 2800, dmg: 165, spd: MOVEMENT_CONFIG.getMonsterSpeed("boss", 2.3), xp: 450, r: 34 }
 ];
 
 const damagedBuildings = new Map(); // bid -> { bid, hp, maxHp, destroyed, respawnAt }
@@ -411,8 +411,10 @@ const worldInterval = setInterval(() => {
   const useSafeZone = isOpen || matchManager.match.useOpenWorldSafeZone;
   const manaStone = (!isOpen && matchManager.match.manaStoneId) ? monsters.get(matchManager.match.manaStoneId) : null;
 
+  const monsterNow = Date.now();
   for (const m of monsters.values()) {
     if (m.stationary) continue;
+    if (m.rbcLockUntil > monsterNow) { m.vx = 0; m.vy = 0; continue; }
     if (m.stun > 0) m.stun--;
     if (m.slow > 0) m.slow--;
 
@@ -476,7 +478,7 @@ const worldInterval = setInterval(() => {
             x: Math.round(m.x),
             y: Math.round(m.y),
             r: 135,
-            dmg: 95
+            dmg: 150
           });
         }
       }
@@ -501,7 +503,8 @@ const worldInterval = setInterval(() => {
       blessed: p.blessedUntil > now ? 1 : 0,
       awakened: !!p.awakened,
       cornBoost: p.cornBoostUntil > now ? 1 : 0,
-      rbcCarry: !!p.rbcCarry
+      rbcCarry: !!p.rbcCarry,
+      rbcControlled: p.rbcControlledUntil > now ? 1 : 0
     });
   }
   const monsterSnap = [];
@@ -692,7 +695,7 @@ server.on("upgrade", (req, socket) => {
             hp: Number(msg.hp) || 1000, maxHp: Number(msg.maxHp) || 1000,
             lvl: Math.max(1, Number(msg.lvl) || 1),
             giraffe: false, berserk: false, dodge: false, dashing: false, dead: false,
-            rbcCarry: false, team: null, modeRole: null
+            rbcCarry: false, rbcControlledUntil: 0, rbcControlledBy: null, team: null, modeRole: null
           };
           if (matchManager.isOpenWorld()) {
             ensureMonsters();
@@ -740,6 +743,7 @@ server.on("upgrade", (req, socket) => {
         } else if (msg.type === "state" && client.player) {
           matchManager.onPlayerState(client, msg);
         } else if (msg.type === "skill" && client.player) {
+          if (client.player.rbcControlledUntil > Date.now()) return;
           broadcast({
             type: "skill", from: id, fromTeam: client.player.team || null,
             charId: msg.charId, isUlt: !!msg.isUlt,
@@ -747,6 +751,7 @@ server.on("upgrade", (req, socket) => {
             meta: (msg.meta && typeof msg.meta === "object") ? msg.meta : null
           }, id);
         } else if (msg.type === "trail_spawn" && client.player) {
+          if (client.player.rbcControlledUntil > Date.now()) return;
           broadcast({
             type: "trail_spawn",
             from: id,
@@ -765,6 +770,7 @@ server.on("upgrade", (req, socket) => {
             lvl: Math.max(1, Number(msg.lvl) || client.player.lvl || 1)
           }, id);
         } else if (msg.type === "hit_building" && client.player) {
+          if (client.player.rbcControlledUntil > Date.now()) return;
           const bid = Number(msg.bid);
           const b = WIRYE_MAP.getBuildingById(bid);
           if (!b || b.destroyed) return;
@@ -793,6 +799,7 @@ server.on("upgrade", (req, socket) => {
             byNick: client.player.nick
           });
         } else if (msg.type === "hit_monster" && client.player) {
+          if (client.player.rbcControlledUntil > Date.now()) return;
           const m = monsters.get(msg.mid);
           if (!m) return;
           if (!matchManager.canHitMonster(client.player, m)) return;
@@ -856,17 +863,27 @@ server.on("upgrade", (req, socket) => {
             if (m && matchManager.canHitMonster(client.player, m)) {
               const nx = Number(msg.x);
               const ny = Number(msg.y);
-              if (Number.isFinite(nx) && Number.isFinite(ny) && Math.hypot(nx - client.player.x, ny - client.player.y) <= 900) {
+              if (Number.isFinite(nx) && Number.isFinite(ny) && Math.hypot(nx - client.player.x, ny - client.player.y) <= 2400) {
                 m.x = Math.max(40, Math.min(WORLD_W - 40, nx));
                 m.y = Math.max(40, Math.min(WORLD_H - 40, ny));
                 m.vx = 0;
                 m.vy = 0;
-                if (typeof m.hitFlash === "number" && m.hitFlash < 2) m.hitFlash = 2;
+                const lockMs = Math.max(0, Math.min(600, Number(msg.lockMs) || 320));
+                m.rbcLockUntil = Date.now() + lockMs;
+                m.stun = Math.max(m.stun || 0, 8);
               }
             }
           }
         } else if (msg.type === "drag_player" && client.player) {
           matchManager.handlePlayerDrag(client, msg);
+        } else if (msg.type === "drag_release" && client.player) {
+          if (msg.mid) {
+            const m = monsters.get(msg.mid);
+            if (m) m.rbcLockUntil = 0;
+          }
+          if (msg.targetId) {
+            matchManager.handlePlayerDragRelease(client, msg);
+          }
         } else if (msg.type === "hit_player" && client.player) {
           matchManager.handlePlayerHit(client, msg);
         } else if (msg.type === "player_died" && client.player) {
