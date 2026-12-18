@@ -500,7 +500,8 @@ const worldInterval = setInterval(() => {
       relicId: p.relicId || null,
       blessed: p.blessedUntil > now ? 1 : 0,
       awakened: !!p.awakened,
-      cornBoost: p.cornBoostUntil > now ? 1 : 0
+      cornBoost: p.cornBoostUntil > now ? 1 : 0,
+      rbcCarry: !!p.rbcCarry
     });
   }
   const monsterSnap = [];
@@ -691,7 +692,7 @@ server.on("upgrade", (req, socket) => {
             hp: Number(msg.hp) || 1000, maxHp: Number(msg.maxHp) || 1000,
             lvl: Math.max(1, Number(msg.lvl) || 1),
             giraffe: false, berserk: false, dodge: false, dashing: false, dead: false,
-            team: null, modeRole: null
+            rbcCarry: false, team: null, modeRole: null
           };
           if (matchManager.isOpenWorld()) {
             ensureMonsters();
@@ -742,7 +743,8 @@ server.on("upgrade", (req, socket) => {
           broadcast({
             type: "skill", from: id, fromTeam: client.player.team || null,
             charId: msg.charId, isUlt: !!msg.isUlt,
-            x: msg.x, y: msg.y, dx: msg.dx, dy: msg.dy, mag: msg.mag
+            x: msg.x, y: msg.y, dx: msg.dx, dy: msg.dy, mag: msg.mag,
+            meta: (msg.meta && typeof msg.meta === "object") ? msg.meta : null
           }, id);
         } else if (msg.type === "trail_spawn" && client.player) {
           broadcast({
@@ -794,7 +796,8 @@ server.on("upgrade", (req, socket) => {
           const m = monsters.get(msg.mid);
           if (!m) return;
           if (!matchManager.canHitMonster(client.player, m)) return;
-          const dmg = Math.max(1, Math.min(900, Number(msg.dmg) || 0));
+          const maxCap = (msg.via === "self_destruct" && client.player.charId === "jeong_siwoo") ? 2600 : 900;
+          const dmg = Math.max(1, Math.min(maxCap, Number(msg.dmg) || 0));
           m.hp -= dmg;
           if (!m.attackers) m.attackers = new Map();
           const now = Date.now();
@@ -847,6 +850,23 @@ server.on("upgrade", (req, socket) => {
             }
             matchManager.onMonsterKilled(m, client);
           }
+        } else if (msg.type === "drag_monster" && client.player) {
+          if (client.player.charId === "lee_hyena" || client.player.charId === "choi_yul") {
+            const m = monsters.get(msg.mid);
+            if (m && matchManager.canHitMonster(client.player, m)) {
+              const nx = Number(msg.x);
+              const ny = Number(msg.y);
+              if (Number.isFinite(nx) && Number.isFinite(ny) && Math.hypot(nx - client.player.x, ny - client.player.y) <= 900) {
+                m.x = Math.max(40, Math.min(WORLD_W - 40, nx));
+                m.y = Math.max(40, Math.min(WORLD_H - 40, ny));
+                m.vx = 0;
+                m.vy = 0;
+                if (typeof m.hitFlash === "number" && m.hitFlash < 2) m.hitFlash = 2;
+              }
+            }
+          }
+        } else if (msg.type === "drag_player" && client.player) {
+          matchManager.handlePlayerDrag(client, msg);
         } else if (msg.type === "hit_player" && client.player) {
           matchManager.handlePlayerHit(client, msg);
         } else if (msg.type === "player_died" && client.player) {
