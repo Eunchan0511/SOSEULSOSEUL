@@ -206,6 +206,9 @@
           </div>
         </div>
       </div>
+      <div id="rbc-lock-banner" class="hidden px-3 py-1 rounded-full bg-rose-950/90 border-2 border-rose-400 text-rose-100 text-xs font-black shadow-lg tracking-wide whitespace-nowrap">
+        🔴 적혈구 포획됨! 조이스틱·조작 잠김
+      </div>
       <div id="game-toast" class="bg-slate-950/85 border border-amber-400/50 rounded-full px-3 py-0.5 text-amber-300 text-[11px] font-bold opacity-0 transition-opacity shadow whitespace-nowrap"></div>
     </div>
 
@@ -241,6 +244,7 @@
         <span id="buff-giraffe" class="hidden px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black shadow"></span>
         <span id="buff-berserk" class="hidden px-2 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-black shadow"></span>
         <span id="buff-trail" class="hidden px-2 py-0.5 rounded-full bg-sky-400 text-slate-950 text-[10px] font-black shadow"></span>
+        <span id="buff-rbc" class="hidden px-2 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-black shadow"></span>
         <span id="buff-slow" class="hidden px-2 py-0.5 rounded-full bg-slate-700 text-sky-200 text-[10px] font-bold shadow"></span>
       </div>
       <div class="bg-slate-950/65 backdrop-blur-sm border border-slate-700/60 rounded-xl px-2 py-1.5 flex items-stretch gap-1.5 shadow-xl">
@@ -287,6 +291,10 @@
       <div id="joy-base" class="touch-pad fixed bottom-3 left-3 z-30 w-24 h-24 rounded-full bg-slate-900/35 border-2 border-slate-400/50 flex items-center justify-center shadow-lg">
         <div class="w-2 h-2 rounded-full bg-white/30"></div>
         <div id="joy-knob" class="pointer-events-none absolute w-10 h-10 rounded-full bg-white/80 border border-white shadow"></div>
+        <div id="joy-lock" class="pointer-events-none hidden absolute inset-0 rounded-full bg-rose-950/80 border-2 border-rose-400 flex flex-col items-center justify-center text-rose-100 font-black leading-tight">
+          <span class="text-base leading-none">🔒</span>
+          <span class="text-[9px] mt-0.5">잠김</span>
+        </div>
       </div>
 
       <div class="fixed bottom-3 right-3 z-30 flex items-end gap-2">
@@ -295,6 +303,7 @@
             <span>대쉬</span>
           </div>
           <div id="dash-cd" class="pointer-events-none hidden absolute inset-0 rounded-full bg-black/75 text-cyan-200 font-mono font-bold text-xs flex items-center justify-center"></div>
+          <div id="dash-lock" class="pointer-events-none hidden absolute inset-0 rounded-full bg-rose-950/80 border border-rose-400 text-rose-100 font-black text-xs flex items-center justify-center">🔒</div>
         </div>
 
         <div id="ult-pad" class="touch-pad relative w-16 h-16 rounded-full bg-amber-500/25 border-2 border-amber-300/70 flex items-center justify-center cursor-grab active:cursor-grabbing shadow-lg">
@@ -303,6 +312,7 @@
             <span class="text-[8px] font-bold opacity-80">드래그</span>
           </div>
           <div id="ult-cd" class="pointer-events-none hidden absolute inset-0 rounded-full bg-black/75 text-amber-200 font-mono font-bold text-xs flex items-center justify-center"></div>
+          <div id="ult-lock" class="pointer-events-none hidden absolute inset-0 rounded-full bg-rose-950/80 border border-rose-400 text-rose-100 font-black text-sm flex items-center justify-center">🔒</div>
         </div>
 
         <div id="atk-pad" class="touch-pad relative w-20 h-20 rounded-full bg-sky-500/25 border-2 border-sky-300/70 flex items-center justify-center cursor-grab active:cursor-grabbing shadow-lg">
@@ -311,17 +321,20 @@
             <span id="atk-pad-sub" class="text-[8px] font-bold opacity-80">드래그</span>
           </div>
           <div id="atk-cd" class="pointer-events-none hidden absolute inset-0 rounded-full bg-black/65 text-sky-200 font-mono font-bold text-xs flex items-center justify-center"></div>
+          <div id="atk-lock" class="pointer-events-none hidden absolute inset-0 rounded-full bg-rose-950/80 border border-rose-400 text-rose-100 font-black text-base flex items-center justify-center">🔒</div>
         </div>
       </div>
     </div>
 
-    <!-- Respawn Modal -->
-    <div id="respawn-modal" class="hidden fixed inset-0 z-40 bg-black/75 flex items-center justify-center">
-      <div class="bg-slate-900 border border-rose-500/70 rounded-2xl p-6 text-center space-y-3 max-w-xs mx-4 shadow-2xl">
-        <div class="text-xl font-black text-rose-400">전투 불능</div>
-        <p id="respawn-desc" class="text-xs text-slate-300">위례솔중학교 안전 거점에서 즉시 복귀할 수 있습니다.</p>
+    <!-- Death Overlay (Semi-transparent so explosions & battle remain visible) -->
+    <div id="respawn-modal" class="hidden pointer-events-none fixed inset-0 z-40 bg-slate-950/25 flex flex-col items-center justify-between py-10 px-4">
+      <div class="mt-6 px-6 py-2 rounded-2xl bg-slate-950/45 backdrop-blur-[2px] border border-rose-500/40 shadow-lg text-center">
+        <div class="text-4xl font-black tracking-widest text-rose-400 drop-shadow">사망</div>
+      </div>
+      <div class="pointer-events-auto mb-2 bg-slate-950/65 backdrop-blur-sm border border-rose-500/45 rounded-2xl px-5 py-3.5 text-center space-y-2 max-w-xs w-full shadow-2xl">
+        <p id="respawn-desc" class="text-xs text-slate-200">위례솔중학교 안전 거점에서 즉시 복귀할 수 있습니다.</p>
         <p id="respawn-auto-txt" class="hidden text-sm font-black text-amber-300 font-mono">잠시 후 팀 거점에서 부활합니다...</p>
-        <button id="btn-respawn" class="w-full py-2.5 rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 font-black text-sm">
+        <button id="btn-respawn" class="w-full py-2 rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 font-black text-sm">
           위례솔중학교에서 부활
         </button>
       </div>
@@ -622,6 +635,33 @@
           name: "광폭화", aimType: "self_aoe", rangePx: 110, cd: 9.0, desc: "11초간 초고속 광폭화 (공격·체력·이속·공속 대폭 강화)",
           charge: { hitRefund: 0.40, killRefund: 1.2, label: "난타/처치 폭주 충전" }
         }
+      },
+      {
+        id: "lee_hyena", name: "이혜나", gender: "여", appearance: "연구의원", role: "생체조종", accent: "#f43f5e",
+        stats: { hp: 1020, speed: 100, atk: 88 },
+        basic: { name: "혈구 소환", aimType: "cone", rangePx: 260, cd: 0.65, desc: "적혈구(상대 시점 전환·방향 조종·자신 무적·피해 없음) / 백혈구(추적 공격) / 혈소판(50% 회복·추가회복 없음) 무작위 발동" },
+        ult: {
+          name: "순환계", aimType: "self_aoe", rangePx: 220, cd: 9.0, desc: "심장(자신) 중심 허파·온몸순환 모형도 전개 — 혈구 순환 공격 및 적혈구 적 순환 이동",
+          charge: { hitRefund: 0.35, killRefund: 1.0, label: "혈구 순환 충전" }
+        }
+      },
+      {
+        id: "jeong_siwoo", name: "정시우", gender: "남", appearance: "일반적", role: "자폭특공", accent: "#f97316",
+        stats: { hp: 1020, speed: 102, atk: 120 },
+        basic: { name: "없음", aimType: "none", rangePx: 0, cd: 0, disabled: true, desc: "기본 공격 없음 (궁극기 자폭 전용)" },
+        ult: {
+          name: "자폭", aimType: "self_aoe", rangePx: 460, cd: 9.0, desc: "김준혁 힐 반경 내 적 몰살 + 외곽 반경 폭발 피해 (자신도 사망)",
+          charge: { hitRefund: 0, killRefund: 0, label: "부활 시 즉시 재충전" }
+        }
+      },
+      {
+        id: "jeon_hyunjun", name: "전현준", gender: "남", appearance: "태권도복", role: "태권도", accent: "#38bdf8",
+        stats: { hp: 1020, speed: 106, atk: 94 },
+        basic: { name: "태권도 발차기", aimType: "cone", rangePx: 132, cd: 0.42, desc: "전방 돌진 회오리 태권도 발차기 넉백" },
+        ult: {
+          name: "장풍", aimType: "line", rangePx: 720, cd: 8.5, desc: "전방 관통 고위력 장풍 기공파 발사",
+          charge: { hitRefund: 0.38, killRefund: 1.1, label: "격파 연쇄 충전" }
+        }
       }
     ];
 
@@ -632,6 +672,8 @@
     let onlineMode = false;
     let myServerId = null;
     const remotePlayers = new Map();
+    const localRbcMonGrace = new Map();
+    const localRbcPlayerGrace = new Map();
 
     function appendChat(nick, text, isSystem = false) {
       const log = document.getElementById("chat-log");
@@ -676,7 +718,7 @@
         return;
       }
       if (netTransport === "apps_script") {
-        if (!obj || obj.type === "state" || obj.type === "ping" || obj.type === "mode_request" || obj.type === "mode_vote" || obj.type === "mode_vote_cancel" || obj.type === "player_died" || obj.type === "hit_building" || obj.type === "profile_save") return;
+        if (!obj || obj.type === "state" || obj.type === "ping" || obj.type === "mode_request" || obj.type === "mode_vote" || obj.type === "mode_vote_cancel" || obj.type === "player_died" || obj.type === "hit_building" || obj.type === "profile_save" || obj.type === "drag_monster" || obj.type === "drag_player" || obj.type === "drag_release") return;
         if (obj.type === "leave") {
           relayOutbox = [];
           if (window.parent && window.parent !== window) {
@@ -1414,6 +1456,16 @@
       if (msg.type === "welcome") {
         myServerId = msg.id;
         serverVersion = typeof msg.serverVersion === "number" ? msg.serverVersion : 0;
+        if (game && game.player) {
+          if (typeof msg.lifeSeq === "number") game.player.lifeSeq = msg.lifeSeq;
+          game.player.rbcAckSeq = typeof msg.rbcSeq === "number" ? msg.rbcSeq : 0;
+          game.player.rbcControlledTimer = 0;
+          game.player.rbcControllerNick = "";
+          game.player.rbcControlledMode = "";
+          game.player.rbcControllerId = null;
+          game.player.rbcDragAngle = 0;
+          cancelTouchControlsForLock();
+        }
         if (typeof msg.online === "number") {
           serverOnlineCount = msg.online;
           setNetBadge(netTransport === "apps_script" ? "relay" : "online");
@@ -1476,22 +1528,22 @@
                 newlyCollapsed ? b.w : 44,
                 newlyCollapsed ? b.h : 44,
                 b.roof, b.wall,
-                newlyCollapsed ? 28 : 7,
+                newlyCollapsed ? (b.isCover ? 14 : 28) : 7,
                 msg.kx || 0, msg.ky || 0,
                 newlyCollapsed
               );
             }
             if (newlyCollapsed) {
               VFX_ENGINE.spawnKillExplosion(game.particles, b.x + b.w / 2, b.y + b.h / 2, b.roof || "#94A3B8", false);
-              game.effects.push(VFX_ENGINE.makeCracksEffect(b.x + b.w / 2, b.y + b.h / 2, Math.min(180, Math.max(85, b.w * 0.4)), "#F59E0B", 44));
+              game.effects.push(VFX_ENGINE.makeCracksEffect(b.x + b.w / 2, b.y + b.h / 2, Math.min(180, Math.max(b.isCover ? 52 : 85, b.w * 0.4)), "#F59E0B", b.isCover ? 26 : 44));
               const d = Math.hypot(game.player.x - (b.x + b.w / 2), game.player.y - (b.y + b.h / 2));
-              if (d < 900) VFX_ENGINE.addShake(game.vfx, Math.max(5, 16 * (1 - d / 950)));
+              if (d < 900) VFX_ENGINE.addShake(game.vfx, Math.max(4, (b.isCover ? 8 : 16) * (1 - d / 950)));
               forceMinimap = true;
               if (msg.by === myServerId) {
                 accountProfile.buildingsDestroyed = (accountProfile.buildingsDestroyed || 0) + 1;
-                if (matchState.phase === "open_world") grantPlayerXp(35);
+                if (matchState.phase === "open_world") grantPlayerXp(b.isCover ? 15 : 35);
                 else saveAccountProfile(getKillAccountKey(), true);
-                addFloatText(b.x + b.w / 2, b.y + 18, "건물 파괴!", "#FDE047", true);
+                addFloatText(b.x + b.w / 2, b.y + 18, b.isCover ? "엄폐물 파괴!" : "건물 파괴!", "#FDE047", true);
               }
             } else {
               VFX_ENGINE.spawnHitSparks(game.particles, hx, hy, "#FBBF24", 6, 4.2);
@@ -1522,6 +1574,7 @@
       } else if (msg.type === "world") {
         const seen = new Set();
         const prevRemoteCount = remotePlayers.size;
+        const rbcNow = Date.now();
         for (const p of (msg.players || [])) {
           if (p.id === myServerId) {
             const pl = game.player;
@@ -1533,21 +1586,52 @@
               pl.awakened = !!p.awakened;
               pl.cornBoost = !!p.cornBoost;
               pl.shield = !!p.shield;
+              if (typeof p.lifeSeq === "number" && p.lifeSeq > (pl.lifeSeq || 0)) {
+                pl.lifeSeq = p.lifeSeq;
+              }
+              if (p.rbcControlled && (p.rbcSeq || 0) >= (pl.rbcAckSeq || 0) && !pl.dead) {
+                if (typeof p.rbcSeq === "number") pl.rbcAckSeq = Math.max(pl.rbcAckSeq || 0, p.rbcSeq);
+                const prevX = pl.x, prevY = pl.y;
+                if (typeof p.x === "number" && typeof p.y === "number") {
+                  pl.x = p.x;
+                  pl.y = p.y;
+                }
+                if (Math.hypot(pl.x - prevX, pl.y - prevY) > 1.5) {
+                  pl.rbcDragAngle = Math.atan2(pl.y - prevY, pl.x - prevX);
+                }
+                pl.physVx = 0;
+                pl.physVy = 0;
+                pl.uDashTimer = 0;
+                pl.dodgeTimer = 0;
+                pl.rbcControlledTimer = Math.max(pl.rbcControlledTimer, 24);
+                if (typeof p.rbcMode === "string" && p.rbcMode) pl.rbcControlledMode = p.rbcMode;
+                if (typeof p.dir === "string") pl.dir = p.dir;
+                pl.lastFlipX = !!p.lastFlipX;
+                pl.moving = !!p.moving;
+                cancelTouchControlsForLock();
+              }
             }
             continue;
           }
           seen.add(p.id);
           const prev = remotePlayers.get(p.id);
-          const tx = Number(p.x) || 0;
-          const ty = Number(p.y) || 0;
+          const keepLocalRbc = prev && (isPlayerLocallyRbcControlled(p.id) || (localRbcPlayerGrace.get(p.id) || 0) > rbcNow);
+          const tx = keepLocalRbc ? prev.x : (Number(p.x) || 0);
+          const ty = keepLocalRbc ? prev.y : (Number(p.y) || 0);
           const snapMax = netTransport === "apps_script" ? 420 : 260;
           const snapDist = prev ? Math.hypot(tx - prev.x, ty - prev.y) : Infinity;
           p.tx = tx;
           p.ty = ty;
-          p.tvx = Number(p.vx) || 0;
-          p.tvy = Number(p.vy) || 0;
+          p.tvx = keepLocalRbc ? 0 : (Number(p.vx) || 0);
+          p.tvy = keepLocalRbc ? 0 : (Number(p.vy) || 0);
           p.snapAge = 0;
-          if (prev && !prev.dead && !p.dead && snapDist < snapMax) {
+          if (keepLocalRbc) {
+            p.x = prev.x;
+            p.y = prev.y;
+            p.dir = prev.dir || p.dir;
+            p.lastFlipX = !!prev.lastFlipX;
+            p.moving = !!prev.moving;
+          } else if (prev && !prev.dead && !p.dead && snapDist < snapMax) {
             p.x = prev.x;
             p.y = prev.y;
           } else {
@@ -1584,8 +1668,12 @@
                   lm.hp = sm.hp;
                   lm.hit = 8;
                 }
-                if (sm.stun > lm.stun) lm.stun = sm.stun;
-                if (sm.slow > lm.slow) lm.slow = sm.slow;
+                if (isMonsterLocallyRbcControlled(lm.id) || (localRbcMonGrace.get(lm.id) || 0) > rbcNow) {
+                  lm.stun = Math.max(lm.stun || 0, 10);
+                } else {
+                  if (sm.stun > lm.stun) lm.stun = sm.stun;
+                  if (sm.slow > lm.slow) lm.slow = sm.slow;
+                }
               } else if (lm._syncSeen) {
                 game.monsters.splice(i, 1);
               }
@@ -1595,15 +1683,16 @@
             const snapMax = netTransport === "apps_script" ? 420 : 260;
             game.monsters = msg.monsters.map(m => {
               const prev = prevMap.get(m.id);
-              const tx = Number(m.x) || 0;
-              const ty = Number(m.y) || 0;
+              const keepRbcMon = prev && (isMonsterLocallyRbcControlled(m.id) || (localRbcMonGrace.get(m.id) || 0) > rbcNow);
+              const tx = keepRbcMon ? prev.x : (Number(m.x) || 0);
+              const ty = keepRbcMon ? prev.y : (Number(m.y) || 0);
               const snapDist = prev ? Math.hypot(tx - prev.x, ty - prev.y) : Infinity;
-              const x = (prev && snapDist < snapMax) ? prev.x : tx;
-              const y = (prev && snapDist < snapMax) ? prev.y : ty;
+              const x = keepRbcMon ? prev.x : ((prev && snapDist < snapMax) ? prev.x : tx);
+              const y = keepRbcMon ? prev.y : ((prev && snapDist < snapMax) ? prev.y : ty);
               const prevTx = prev ? (typeof prev.tx === "number" ? prev.tx : prev.x) : tx;
               const prevTy = prev ? (typeof prev.ty === "number" ? prev.ty : prev.y) : ty;
-              const vx = prev ? (tx - prevTx) : 0;
-              const vy = prev ? (ty - prevTy) : 0;
+              const vx = keepRbcMon ? 0 : (prev ? (tx - prevTx) : 0);
+              const vy = keepRbcMon ? 0 : (prev ? (ty - prevTy) : 0);
               const tookRemoteHit = prev && m.hp < prev.hp;
               return {
                 ...m,
@@ -1614,7 +1703,9 @@
                 slamCd: prev && typeof prev.slamCd === "number" ? prev.slamCd : 140,
                 vx,
                 vy,
-                lastFlipX: Math.abs(vx) > 0.08 ? vx < 0 : (prev ? !!prev.lastFlipX : false),
+                stun: keepRbcMon ? Math.max(Number(m.stun) || 0, prev.stun || 0, 10) : (Number(m.stun) || 0),
+                rbcControlled: keepRbcMon ? 1 : (Number(m.rbcControlled) || 0),
+                lastFlipX: keepRbcMon ? (prev ? !!prev.lastFlipX : false) : (Math.abs(vx) > 0.08 ? vx < 0 : (prev ? !!prev.lastFlipX : false)),
                 animPhase: prev && typeof prev.animPhase === "number" ? prev.animPhase : Math.random() * 6,
                 atkAnimTimer: prev ? (prev.atkAnimTimer || 0) : 0,
                 atkAnimMax: prev ? (prev.atkAnimMax || 18) : 18,
@@ -1639,7 +1730,7 @@
           rp.atkCharId = msg.charId;
           if (Math.abs(msg.dx || 0) > 0.15) rp.lastFlipX = msg.dx < 0;
         }
-        if (ch) spawnRemoteSkillVfx(ch, msg.isUlt, msg.x, msg.y, msg.dx, msg.dy, msg.mag, msg.from, msg.fromTeam);
+        if (ch) spawnRemoteSkillVfx(ch, msg.isUlt, msg.x, msg.y, msg.dx, msg.dy, msg.mag, msg.from, msg.fromTeam, msg.meta || null);
       } else if (msg.type === "trail_spawn") {
         const myTeam = game.player ? game.player.team : null;
         const isAlly = !!(matchState.phase !== "open_world" && myTeam && msg.fromTeam && myTeam === msg.fromTeam);
@@ -1722,8 +1813,8 @@
         if (isPvpProtected(pl)) return;
         if (matchState.phase !== "open_world" && pl.team && msg.fromTeam && pl.team === msg.fromTeam) return;
         if (isPlayerInvuln(pl)) {
-          addFloatText(pl.x, pl.y - 36, "회피!", "#FACC15");
-          VFX_ENGINE.spawnHitSparks(game.particles, pl.x, pl.y, "#FACC15", 8, 4.8);
+          addFloatText(pl.x, pl.y - 36, pl.rbcCarryTimer > 0 ? "🔴 적혈구 무적!" : "회피!", pl.rbcCarryTimer > 0 ? "#FDA4AF" : "#FACC15");
+          VFX_ENGINE.spawnHitSparks(game.particles, pl.x, pl.y, pl.rbcCarryTimer > 0 ? "#FDA4AF" : "#FACC15", 8, 4.8);
           if (pl.char.ult.charge.dodgeRefund) refundUlt(pl.char.ult.charge.dodgeRefund, false);
           return;
         }
@@ -1749,7 +1840,7 @@
           matchRespawnEndsAt = performance.now() + (matchState.phase === "active" ? 4000 : 0);
           if (typeof updateRespawnModalUI === "function") updateRespawnModalUI();
           document.getElementById("respawn-modal").classList.remove("hidden");
-          if (netTransport === "ws") wsSend({ type: "player_died", cause: msg.fromId === "archimedes" ? "archimedes" : "pvp" });
+          if (netTransport === "ws") wsSend({ type: "player_died", cause: msg.fromId === "archimedes" ? "archimedes" : "pvp", lifeSeq: pl.lifeSeq || 1 });
         }
       } else if (msg.type === "ally_heal") {
         const pl = game.player;
@@ -1758,6 +1849,66 @@
           pl.hp = Math.max(pl.hp, pl.maxHp + 100);
           VFX_ENGINE.spawnHealParticles(game.particles, pl.x, pl.y, 56, 14);
           addFloatText(pl.x, pl.y - 36, `완전치유 +100 (${msg.fromNick})`, "#4ADE80", true);
+        }
+      } else if (msg.type === "forced_move") {
+        const pl = game.player;
+        if (!pl) return;
+        if (typeof msg.seq === "number" && msg.seq < (pl.rbcAckSeq || 0)) return;
+        if (typeof msg.seq === "number") pl.rbcAckSeq = Math.max(pl.rbcAckSeq || 0, msg.seq);
+        if (msg.release) {
+          if (Number.isFinite(msg.x) && Number.isFinite(msg.y)) {
+            pl.x = msg.x;
+            pl.y = msg.y;
+            if (window.WIRYE_MAP && WIRYE_MAP.isSolid(pl.x, pl.y, 4) && WIRYE_MAP.queryBuildingsInCircle && WIRYE_MAP.pushOutOfBuilding) {
+              const hits = WIRYE_MAP.queryBuildingsInCircle(pl.x, pl.y, 12);
+              for (const b of hits) WIRYE_MAP.pushOutOfBuilding(pl, b, 10);
+            }
+          }
+          pl.physVx = 0;
+          pl.physVy = 0;
+          pl.uDashTimer = 0;
+          pl.dodgeTimer = 0;
+          pl.rbcControlledTimer = 0;
+          pl.rbcControllerNick = "";
+          pl.rbcControlledMode = "";
+          pl.rbcControllerId = null;
+          pl.moving = false;
+          cancelTouchControlsForLock();
+          sendPlayerStateNow();
+          return;
+        }
+        if (!pl.dead) {
+          if (Number.isFinite(msg.x) && Number.isFinite(msg.y)) {
+            const prevX = pl.x, prevY = pl.y;
+            pl.x = msg.x;
+            pl.y = msg.y;
+            if (window.WIRYE_MAP && WIRYE_MAP.isSolid(pl.x, pl.y, 6) && WIRYE_MAP.queryBuildingsInCircle && WIRYE_MAP.pushOutOfBuilding) {
+              const hits = WIRYE_MAP.queryBuildingsInCircle(pl.x, pl.y, 12);
+              for (const b of hits) WIRYE_MAP.pushOutOfBuilding(pl, b, 10);
+            }
+            if (Math.hypot(pl.x - prevX, pl.y - prevY) > 1.5) {
+              pl.rbcDragAngle = Math.atan2(pl.y - prevY, pl.x - prevX);
+              VFX_ENGINE.spawnHitSparks(game.particles, prevX, prevY, "#FB7185", 2, 2.2);
+            }
+            pl.physVx = 0;
+            pl.physVy = 0;
+            if (typeof msg.dir === "string") pl.dir = msg.dir;
+            if (typeof msg.lastFlipX === "boolean") pl.lastFlipX = msg.lastFlipX;
+            if (typeof msg.moving === "boolean") pl.moving = msg.moving;
+            const wasLocked = pl.rbcControlledTimer > 0;
+            const lockMs = Number(msg.lockMs) > 0 ? Number(msg.lockMs) : 1100;
+            pl.rbcControlledTimer = Math.max(pl.rbcControlledTimer, Math.max(24, Math.ceil((lockMs / 1000) * 60)));
+            pl.rbcControllerNick = msg.fromNick || "이혜나";
+            pl.rbcControlledMode = msg.mode === "ult" ? "ult" : "basic";
+            pl.rbcControllerId = msg.fromId || null;
+            pl.uDashTimer = 0;
+            pl.dodgeTimer = 0;
+            cancelTouchControlsForLock();
+            if (!wasLocked) {
+              game.effects.push({ type: "rbc_grab", x: pl.x, y: pl.y, r: 28, ang: pl.rbcDragAngle || 0, life: 14, maxLife: 14 });
+              addFloatText(pl.x, pl.y - 44, pl.rbcControlledMode === "ult" ? "🔴 순환계 적혈구 포획! (조작 잠김)" : "🔴 적혈구 조종당함! (조작 잠김)", "#FDA4AF", true);
+            }
+          }
         }
       } else if (msg.type === "mode_vote_start" || msg.type === "mode_vote_update") {
         if (msg.vote) {
@@ -1833,12 +1984,24 @@
           if (typeof msg.lvl === "number") pl.lvl = msg.lvl;
           if (msg.team !== undefined) pl.team = msg.team || null;
           if (msg.modeRole !== undefined) pl.modeRole = msg.modeRole || null;
+          if (typeof msg.lifeSeq === "number") pl.lifeSeq = Math.max(pl.lifeSeq || 1, msg.lifeSeq);
           if (msg.team === null) {
             pl.relicId = null; pl.blessed = false; pl.awakened = false; pl.cornBoost = false; pl.shield = false;
           }
+          if (typeof releaseRbcCapture === "function") releaseRbcCapture();
+          if (typeof releaseAllCirculatoryCarries === "function") releaseAllCirculatoryCarries(false);
+          cancelTouchControlsForLock();
           pl.dead = false;
           pl.stunTimer = 0;
           pl.slowTimer = 0;
+          pl.rbcCarryTimer = 0;
+          pl.rbcCapture = null;
+          pl.rbcControlledTimer = 0;
+          pl.rbcControllerNick = "";
+          pl.rbcControlledMode = "";
+          pl.rbcControllerId = null;
+          pl.rbcDragAngle = 0;
+          pl.bombCoreGlow = 0;
           pl.physVx = 0;
           pl.physVy = 0;
           pl.lastVx = 0;
@@ -1858,17 +2021,33 @@
           if (typeof msg.hp === "number") pl.hp = msg.hp;
           if (msg.team !== undefined) pl.team = msg.team || null;
           if (msg.modeRole !== undefined) pl.modeRole = msg.modeRole || null;
+          if (typeof msg.lifeSeq === "number") pl.lifeSeq = Math.max(pl.lifeSeq || 1, msg.lifeSeq);
+          cancelTouchControlsForLock();
           pl.dead = false;
           pl.shield = true;
           pl.stunTimer = 0;
           pl.slowTimer = 0;
+          pl.rbcCarryTimer = 0;
+          pl.rbcCapture = null;
+          pl.rbcControlledTimer = 0;
+          pl.rbcControllerNick = "";
+          pl.rbcControlledMode = "";
+          pl.rbcControllerId = null;
+          pl.rbcDragAngle = 0;
+          pl.bombCoreGlow = 0;
+          if (pl.char && pl.char.id === "jeong_siwoo") {
+            pl.ultCd = 0;
+            pl.selfDestructRespawnReset = false;
+          }
           pl.physVx = 0;
           pl.physVy = 0;
           pl.relicId = null;
+          matchRespawnEndsAt = 0;
           const rModal = document.getElementById("respawn-modal");
           if (rModal) rModal.classList.add("hidden");
           VFX_ENGINE.spawnHealParticles(game.particles, pl.x, pl.y, 44, 14);
           addFloatText(pl.x, pl.y - 36, "부활! (무적 2초)", "#38BDF8", true);
+          sendPlayerStateNow();
         }
       } else if (msg.type === "player_killed") {
         if (msg.scores) {
@@ -1876,11 +2055,24 @@
         }
         if (msg.victimId === myServerId) {
           const pl = game.player;
+          if (pl && typeof msg.victimLifeSeq === "number" && (pl.lifeSeq || 1) > msg.victimLifeSeq) {
+            return;
+          }
+          if (typeof releaseRbcCapture === "function") releaseRbcCapture();
+          if (typeof releaseAllCirculatoryCarries === "function") releaseAllCirculatoryCarries(true);
+          cancelTouchControlsForLock();
           if (pl) {
             pl.hp = 0;
             pl.dead = true;
             pl.physVx = 0;
             pl.physVy = 0;
+            pl.rbcCarryTimer = 0;
+            pl.rbcCapture = null;
+            pl.rbcControlledTimer = 0;
+            pl.rbcControllerNick = "";
+            pl.rbcControlledMode = "";
+            pl.rbcControllerId = null;
+            pl.rbcDragAngle = 0;
             if (msg.convertedToTeam) {
               pl.team = msg.convertedToTeam;
               pl.modeRole = "infected";
@@ -2316,6 +2508,7 @@
         lvl: 1, xp: 0, nextXp: 70, kills: 0,
         atkCd: 0, ultCd: 0, ultMaxCd: 3, stunTimer: 0, slowTimer: 0,
         giraffeTimer: 0, berserkTimer: 0, trailTimer: 0, trailAcc: 0,
+        rbcCarryTimer: 0, rbcCapture: null, rbcControlledTimer: 0, rbcControllerNick: "", rbcControlledMode: "", rbcControllerId: null, rbcDragAngle: 0, rbcAckSeq: 0, lifeSeq: 1, bombCoreGlow: 0, selfDestructRespawnReset: false,
         trailLastX: WIRYE_MAP.SPAWN_X, trailLastY: WIRYE_MAP.SPAWN_Y,
         dodgeTimer: 0, dashVx: 0, dashVy: 0,
         uDashTimer: 0, uDashCd: 0, uDashMaxCd: 30, uDashVx: 0, uDashVy: 0,
@@ -2376,10 +2569,20 @@
       const viewW = W / zoom;
       const viewH = H / zoom;
       const pl = game.player;
+      let focusX = pl.x, focusY = pl.y;
+      if (pl.rbcCapture && pl.rbcCarryTimer > 0) {
+        const capTgt = pl.rbcCapture.kind === "monster"
+          ? game.monsters.find(m => m.id === pl.rbcCapture.id)
+          : remotePlayers.get(pl.rbcCapture.id);
+        if (capTgt) {
+          focusX = capTgt.x;
+          focusY = capTgt.y;
+        }
+      }
       const maxCamX = Math.max(0, WIRYE_MAP.WORLD_W - viewW);
       const maxCamY = Math.max(0, WIRYE_MAP.WORLD_H - viewH);
-      const baseCamX = viewW >= WIRYE_MAP.WORLD_W ? (WIRYE_MAP.WORLD_W - viewW) / 2 : Math.max(0, Math.min(maxCamX, pl.x - viewW / 2));
-      const baseCamY = viewH >= WIRYE_MAP.WORLD_H ? (WIRYE_MAP.WORLD_H - viewH) / 2 : Math.max(0, Math.min(maxCamY, pl.y - viewH / 2));
+      const baseCamX = viewW >= WIRYE_MAP.WORLD_W ? (WIRYE_MAP.WORLD_W - viewW) / 2 : Math.max(0, Math.min(maxCamX, focusX - viewW / 2));
+      const baseCamY = viewH >= WIRYE_MAP.WORLD_H ? (WIRYE_MAP.WORLD_H - viewH) / 2 : Math.max(0, Math.min(maxCamY, focusY - viewH / 2));
       return { camX: baseCamX, camY: baseCamY, viewW, viewH, zoom };
     }
 
@@ -2408,13 +2611,73 @@
       return true;
     }
 
+    function isMonsterLocallyRbcControlled(mid) {
+      const pl = game && game.player;
+      if (!pl || mid == null) return false;
+      if (pl.rbcCapture && pl.rbcCapture.kind === "monster" && pl.rbcCapture.id === mid && pl.rbcCarryTimer > 0) return true;
+      for (let i = 0; i < game.effects.length; i++) {
+        const e = game.effects[i];
+        if (!e || e.type !== "circulatory_system" || e.visualOnly || e.life <= 0 || !Array.isArray(e.cells)) continue;
+        for (let j = 0; j < e.cells.length; j++) {
+          const c = e.cells[j];
+          if (c && c.kind === "rbc" && c.carryKind === "monster" && c.carryId === mid) return true;
+        }
+      }
+      return false;
+    }
+
+    function isPlayerLocallyRbcControlled(pid) {
+      const pl = game && game.player;
+      if (!pl || pid == null) return false;
+      if (pl.rbcCapture && pl.rbcCapture.kind === "player" && pl.rbcCapture.id === pid && pl.rbcCarryTimer > 0) return true;
+      for (let i = 0; i < game.effects.length; i++) {
+        const e = game.effects[i];
+        if (!e || e.type !== "circulatory_system" || e.visualOnly || e.life <= 0 || !Array.isArray(e.cells)) continue;
+        for (let j = 0; j < e.cells.length; j++) {
+          const c = e.cells[j];
+          if (c && c.kind === "rbc" && c.carryKind === "player" && c.carryId === pid) return true;
+        }
+      }
+      return false;
+    }
+
+    function isLocalControlsLockedByRbc() {
+      const pl = game && game.player;
+      return !!(pl && !pl.dead && pl.rbcControlledTimer > 0);
+    }
+    let cancelTouchControlsForLock = () => {};
+
+    function isNightHunterHiddenFromLocal(wx, wy, team, modeTag) {
+      if (matchState.phase === "open_world" || matchState.modeId !== "night_festival") return false;
+      const pl = game && game.player;
+      if (!pl || pl.team !== "survivor") return false;
+      const isHunter = team === "hunter" || modeTag === "solo_hunter" || modeTag === "solo_mask_add";
+      if (!isHunter) return false;
+      const visR = pl.awakened ? 430 : 360;
+      return Math.hypot(wx - pl.x, wy - pl.y) > visR;
+    }
+
+    function sendPlayerStateNow() {
+      if (netTransport !== "ws" || !game || !game.player) return;
+      const pl = game.player;
+      wsSend({
+        type: "state", x: pl.x, y: pl.y, dir: pl.dir, moving: pl.moving, lastFlipX: pl.lastFlipX,
+        hp: pl.hp, maxHp: pl.maxHp, lvl: pl.lvl,
+        giraffe: pl.giraffeTimer > 0, berserk: pl.berserkTimer > 0,
+        dodge: pl.dodgeTimer > 0, dashing: pl.uDashTimer > 0, dead: pl.dead,
+        rbcCarry: pl.rbcCarryTimer > 0,
+        rbcAckSeq: pl.rbcAckSeq || 0,
+        lifeSeq: pl.lifeSeq || 1
+      });
+    }
+
     function getModeSpeedMult(pl) {
       if (!pl || matchState.phase === "open_world") return 1;
       let m = 1;
       if (pl.relicId === "honggildong_robe") m *= 1.20;
       if (pl.awakened) m *= 1.15;
       if (pl.cornBoost) m *= 1.20;
-      if (matchState.modeId === "night_festival" && pl.team === "hunter") m *= 1.08;
+      if (matchState.modeId === "night_festival" && pl.team === "hunter") m *= 1.25;
       return m;
     }
 
@@ -2432,6 +2695,7 @@
       if (pl.relicId === "honggildong_robe") m *= 0.50;
       else if (pl.relicId === "iseo_sword") m *= 0.75;
       if (pl.awakened) m *= 0.80;
+      if (matchState.modeId === "night_festival" && pl.team === "hunter") m *= 0.80;
       return m;
     }
 
@@ -2459,7 +2723,8 @@
 
     function isPlayerInvuln(pl) {
       return pl.dodgeTimer > MOVEMENT_CONFIG.player.dashIframeMinTimer ||
-        pl.uDashTimer > MOVEMENT_CONFIG.player.universalDashIframeMinTimer;
+        pl.uDashTimer > MOVEMENT_CONFIG.player.universalDashIframeMinTimer ||
+        pl.rbcCarryTimer > 0;
     }
 
     function isSolid(wx, wy, rad = 12) {
@@ -2498,14 +2763,14 @@
     }
 
     const MONSTER_TYPES = [
-      { kind: "slime", name: "변이 슬라임", hp: 155, dmg: 34, xp: 30, r: 16 },
-      { kind: "wolf", name: "촉수 마견", hp: 230, dmg: 50, xp: 50, r: 18 },
-      { kind: "golem", name: "균열 골렘", hp: 390, dmg: 72, xp: 90, r: 22 },
-      { kind: "boss", name: "거대 랍스터 괴수", hp: 1500, dmg: 105, xp: 360, r: 34 }
+      { kind: "slime", name: "변이 슬라임", hp: 280, dmg: 56, xp: 35, r: 16 },
+      { kind: "wolf", name: "촉수 마견", hp: 420, dmg: 82, xp: 60, r: 18 },
+      { kind: "golem", name: "균열 골렘", hp: 720, dmg: 118, xp: 110, r: 22 },
+      { kind: "boss", name: "거대 랍스터 괴수", hp: 2800, dmg: 165, xp: 450, r: 34 }
     ];
 
     function pushLocalMonster(mx, my) {
-      const idx = my < 15000 ? (Math.random() < 0.35 ? 1 : 2) : (Math.random() < 0.5 ? 0 : 1);
+      const idx = my < 10125 ? (Math.random() < 0.35 ? 1 : 2) : (Math.random() < 0.5 ? 0 : 1);
       const t = MONSTER_TYPES[idx];
       game.monsters.push({
         id: "lm_" + Math.random().toString(36).slice(2, 7),
@@ -2619,12 +2884,16 @@
 
     function damageBuildingHit(b, dmg, hx, hy, kx = 0, ky = 0) {
       if (!b || b.destroyed || isMatchInputFrozen()) return;
+      const bx = Number.isFinite(hx) ? hx : (b.x + b.w / 2);
+      const by = Number.isFinite(hy) ? hy : (b.y + b.h / 2);
+      if (b.indestructible) {
+        VFX_ENGINE.spawnHitSparks(game.particles, bx, by, "#CBD5E1", 5, 3.8);
+        return;
+      }
       const pl = game.player;
       const lvlBonus = Math.min(0.50, (pl.lvl - 1) * 0.07);
       const mult = (1 + lvlBonus + (pl.berserkTimer > 0 ? 0.25 : 0)) * getModeDmgMult(pl);
       const finalDmg = Math.max(1, Math.min(900, Math.round((Number(dmg) || 0) * mult)));
-      const bx = Number.isFinite(hx) ? hx : (b.x + b.w / 2);
-      const by = Number.isFinite(hy) ? hy : (b.y + b.h / 2);
 
       if (onlineMode && netTransport === "ws") {
         VFX_ENGINE.spawnHitSparks(game.particles, bx, by, "#FBBF24", 4, 3.8);
@@ -2642,7 +2911,7 @@
           res.newlyDestroyed ? b.w : 44,
           res.newlyDestroyed ? b.h : 44,
           b.roof, b.wall,
-          res.newlyDestroyed ? 28 : 7,
+          res.newlyDestroyed ? (b.isCover ? 14 : 28) : 7,
           kx, ky,
           res.newlyDestroyed
         );
@@ -2650,13 +2919,13 @@
       if (res.newlyDestroyed) {
         b.respawnAt = game.tick + 3600;
         VFX_ENGINE.spawnKillExplosion(game.particles, b.x + b.w / 2, b.y + b.h / 2, b.roof || "#94A3B8", false);
-        game.effects.push(VFX_ENGINE.makeCracksEffect(b.x + b.w / 2, b.y + b.h / 2, Math.min(180, Math.max(85, b.w * 0.4)), "#F59E0B", 44));
-        VFX_ENGINE.addShake(game.vfx, 14);
+        game.effects.push(VFX_ENGINE.makeCracksEffect(b.x + b.w / 2, b.y + b.h / 2, Math.min(180, Math.max(b.isCover ? 52 : 85, b.w * 0.4)), "#F59E0B", b.isCover ? 26 : 44));
+        VFX_ENGINE.addShake(game.vfx, b.isCover ? 7 : 14);
         forceMinimap = true;
         accountProfile.buildingsDestroyed = (accountProfile.buildingsDestroyed || 0) + 1;
-        if (matchState.phase === "open_world") grantPlayerXp(35);
+        if (matchState.phase === "open_world") grantPlayerXp(b.isCover ? 15 : 35);
         else saveAccountProfile(getKillAccountKey(), true);
-        addFloatText(b.x + b.w / 2, b.y + 18, "건물 파괴!", "#FDE047", true);
+        addFloatText(b.x + b.w / 2, b.y + 18, b.isCover ? "엄폐물 파괴!" : "건물 파괴!", "#FDE047", true);
       } else {
         VFX_ENGINE.spawnHitSparks(game.particles, bx, by, "#FBBF24", 6, 4.2);
       }
@@ -2711,7 +2980,7 @@
       }
     }
 
-    function damageMonster(m, dmg, { stun = 0, slow = 0, kx = 0, ky = 0 } = {}) {
+    function damageMonster(m, dmg, { stun = 0, slow = 0, kx = 0, ky = 0, via = "" } = {}) {
       const pl = game.player;
       if (!canDamageMonster(m)) return;
       pl.lastCombatTick = game.tick;
@@ -2728,7 +2997,7 @@
       if (hitRefund > 0) refundUlt(hitRefund, true);
 
       if (onlineMode) {
-        wsSend({ type: "hit_monster", mid: m.id, dmg: finalDmg, stun, slow, kx, ky });
+        wsSend({ type: "hit_monster", mid: m.id, dmg: finalDmg, stun, slow, kx, ky, via });
         return;
       }
 
@@ -2773,7 +3042,7 @@
       wsSend({ type: "hit_player", tid: rp.id, dmg: finalDmg, stun, slow, kx, ky, via });
     }
 
-    function spawnRemoteSkillVfx(char, isUlt, x, y, dx, dy, mag, fromId = null, fromTeam = null) {
+    function spawnRemoteSkillVfx(char, isUlt, x, y, dx, dy, mag, fromId = null, fromTeam = null, meta = null) {
       const ang = Math.atan2(dy, dx);
       const pCfg = MOVEMENT_CONFIG.projectiles;
       const homingFrames = pCfg.homingDurationFrames || 60;
@@ -2783,8 +3052,10 @@
       }
       if (!isUlt) {
         if (char.id === "kim_hyunseung") {
-          game.effects.push({ type: "beam", style: "solar_lance", x, y, ang, len: 270, w: 14, color: "#FB923C", core: "#FEF08A", life: 16, maxLife: 16 });
-          VFX_ENGINE.spawnBeamParticles(game.particles, x, y, ang, 270, 14, "#FB923C", "#FEF08A", 10);
+          const rWall = window.WIRYE_MAP && WIRYE_MAP.raycastFirstSolid ? WIRYE_MAP.raycastFirstSolid(x, y, dx, dy, 270, 6) : null;
+          const rLen = rWall ? Math.max(18, rWall.dist) : 270;
+          game.effects.push({ type: "beam", style: "solar_lance", x, y, ang, len: rLen, w: 14, color: "#FB923C", core: "#FEF08A", life: 16, maxLife: 16 });
+          VFX_ENGINE.spawnBeamParticles(game.particles, x, y, ang, rLen, 14, "#FB923C", "#FEF08A", 10);
         } else if (char.id === "kim_gyua") {
           game.effects.push({ type: "bow_arc", x, y, ang, r: 24, life: 14, maxLife: 14 });
           const ax = !WIRYE_MAP.isSolid(x + dx * 14, y + dy * 14, 4) ? x + dx * 14 : x;
@@ -2796,8 +3067,13 @@
           });
           VFX_ENGINE.spawnHitSparks(game.particles, ax, ay, "#34D399", 6, 4.2);
         } else if (char.id === "kwon_dokyung") {
-          for (let i = 1; i <= 6; i++) game.effects.push({ type: "spike", x: x + dx * i * 35, y: y + dy * i * 35, delay: i * 2, life: 24, maxLife: 24, color: "#A3E635" });
-          VFX_ENGINE.spawnBeamParticles(game.particles, x, y, ang, 220, 18, "#A3E635", "#ECFCCB", 9);
+          const kWall = window.WIRYE_MAP && WIRYE_MAP.raycastFirstSolid ? WIRYE_MAP.raycastFirstSolid(x, y, dx, dy, 220, 8) : null;
+          const kLen = kWall ? Math.max(24, kWall.dist) : 220;
+          for (let i = 1; i <= 6; i++) {
+            if (i * 35 > kLen + 10) break;
+            game.effects.push({ type: "spike", x: x + dx * i * 35, y: y + dy * i * 35, delay: i * 2, life: 24, maxLife: 24, color: "#A3E635" });
+          }
+          VFX_ENGINE.spawnBeamParticles(game.particles, x, y, ang, kLen, 18, "#A3E635", "#ECFCCB", 9);
         } else if (char.id === "jang_kijun") {
           const rp = fromId ? remotePlayers.get(fromId) : null;
           if (rp && rp.giraffe) {
@@ -2819,6 +3095,31 @@
         } else if (char.id === "shin_dongbin") {
           game.effects.push({ type: "cone", style: "electro_slash", x, y, ang, r: 130, spread: 1.0, color: "#818CF8", life: 13, maxLife: 13 });
           VFX_ENGINE.spawnSlashSparks(game.particles, x, y, ang, 130, 1.0, "#818CF8", 10);
+        } else if (char.id === "lee_hyena") {
+          const cell = (meta && meta.cell) || "rbc";
+          if (cell === "wbc") {
+            for (let k = -1; k <= 1; k++) {
+              const a = ang + k * 0.42;
+              game.effects.push({
+                type: "wbc_orb", visualOnly: true, ownerId: fromId, fromTeam: fromTeam || null,
+                x: x + Math.cos(a) * 18, y: y + Math.sin(a) * 18,
+                vx: Math.cos(a) * 5.4, vy: Math.sin(a) * 5.4,
+                life: 150, maxLife: 150, dmg: 0
+              });
+            }
+            VFX_ENGINE.spawnHitSparks(game.particles, x + dx * 16, y + dy * 16, "#BAE6FD", 8, 4.2);
+          } else if (cell === "platelet") {
+            game.effects.push({ type: "platelet_heal", x, y, life: 28, maxLife: 28 });
+            VFX_ENGINE.spawnHealParticles(game.particles, x, y, 44, 12);
+          } else {
+            game.effects.push({ type: "rbc_grab", x: x + dx * 32, y: y + dy * 32, r: 26, ang, life: 16, maxLife: 16 });
+            VFX_ENGINE.spawnHitSparks(game.particles, x + dx * 20, y + dy * 20, "#F43F5E", 8, 4.2);
+          }
+        } else if (char.id === "jeong_siwoo") {
+          // no basic attack
+        } else if (char.id === "jeon_hyunjun") {
+          game.effects.push({ type: "cone", style: "taekwondo_kick", x, y, ang, r: 132, spread: 1.05, color: "#38BDF8", life: 13, maxLife: 13 });
+          VFX_ENGINE.spawnSlashSparks(game.particles, x, y, ang, 132, 1.05, "#38BDF8", 12);
         } else {
           game.effects.push({ type: "cone", style: "phantom_x", x, y, ang, r: 118, spread: 1.0, color: "#38BDF8", life: 13, maxLife: 13 });
           VFX_ENGINE.spawnSlashSparks(game.particles, x, y, ang, 118, 1.0, "#38BDF8", 10);
@@ -2880,6 +3181,37 @@
         } else if (char.id === "kim_hajin") {
           game.effects.push({ type: "berserk_cyclone", x, y, r: 118, life: 32, maxLife: 32 });
           VFX_ENGINE.spawnRingBurst(game.particles, x, y, 115, "#F43F5E", 20, "star");
+        } else if (char.id === "lee_hyena") {
+          for (let ei = game.effects.length - 1; ei >= 0; ei--) {
+            if (game.effects[ei].type === "circulatory_system" && game.effects[ei].ownerId === fromId) {
+              game.effects.splice(ei, 1);
+            }
+          }
+          const lungKinds = ["rbc", "wbc", "rbc", "platelet", "rbc", "wbc"];
+          const sysKinds = ["rbc", "wbc", "rbc", "platelet", "rbc", "wbc", "rbc", "platelet"];
+          const cells = [];
+          lungKinds.forEach((kind, idx) => cells.push({ kind, loop: "lung", phase: idx / lungKinds.length, speed: 0.009 }));
+          sysKinds.forEach((kind, idx) => cells.push({ kind, loop: "systemic", phase: idx / sysKinds.length, speed: 0.0075 }));
+          game.effects.push({
+            type: "circulatory_system", visualOnly: true, ownerId: fromId,
+            cx: x, cy: y, x, y, rx: 175, ry: 135, cells, life: 360, maxLife: 360
+          });
+          VFX_ENGINE.spawnRingBurst(game.particles, x, y, 120, "#FB7185", 18, "star");
+        } else if (char.id === "jeong_siwoo") {
+          game.effects.push({ type: "self_destruct_blast", x, y, innerR: 280, outerR: 460, life: 36, maxLife: 36 });
+          game.effects.push(VFX_ENGINE.makeCracksEffect(x, y, 280, "#F97316", 54));
+          VFX_ENGINE.spawnRingBurst(game.particles, x, y, 280, "#FEF08A", 24, "star");
+          VFX_ENGINE.spawnRingBurst(game.particles, x, y, 460, "#F97316", 22, "rock");
+          if (rDist < 700) {
+            VFX_ENGINE.addShake(game.vfx, Math.max(5, 20 * (1 - rDist / 700)));
+            VFX_ENGINE.addFlash(game.vfx, "#FEF08A", 0.24 * (1 - rDist / 700));
+          }
+        } else if (char.id === "jeon_hyunjun") {
+          VFX_ENGINE.spawnRingBurst(game.particles, x + dx * 20, y + dy * 20, 56, "#38BDF8", 16, "streak");
+          game.effects.push({
+            type: "ki_wave", visualOnly: true, ownerId: fromId, fromTeam: fromTeam || null,
+            x: x + dx * 22, y: y + dy * 22, dx, dy, speed: 12.5, r: 42, life: 130, maxLife: 130
+          });
         } else {
           game.effects.push({ type: "giraffe_aura", x, y, r: 95, life: 34, maxLife: 34 });
           game.effects.push({ type: "ring", x, y, maxR: 115, color: "#FACC15", life: 24, maxLife: 24 });
@@ -2888,54 +3220,126 @@
       }
     }
 
-    function findAutoAimTarget(char, isUlt) {
+    function getBaseAimVector(isUlt, opts = {}) {
+      const pl = game.player;
+      const spec = (pl && pl.char) ? (isUlt ? pl.char.ult : pl.char.basic) : null;
+      const rangeRef = (spec && spec.rangePx) || 180;
+      let dx = 0, dy = 0, mag = 0.75, hasManual = false;
+      if (opts.source === "touch" && typeof opts.dx === "number" && (opts.mag || 0) >= 0.16) {
+        dx = opts.dx;
+        dy = opts.dy;
+        mag = Math.min(1, Math.max(0.25, opts.mag));
+        hasManual = true;
+      } else if (inputMode === "pc" && game.mouse && game.mouse.inside && opts.source !== "key") {
+        const { camX, camY, zoom } = getCamera();
+        const wx = camX + game.mouse.x / zoom;
+        const wy = camY + game.mouse.y / zoom;
+        const rx = wx - pl.x, ry = wy - pl.y;
+        const dist = Math.hypot(rx, ry);
+        if (dist >= 1e-3) {
+          dx = rx / dist;
+          dy = ry / dist;
+          mag = Math.min(1, Math.max(0.25, dist / rangeRef));
+          hasManual = true;
+        }
+      }
+      if (dx === 0 && dy === 0) {
+        const { mx, my } = getMoveInputVector();
+        const mlen = Math.hypot(mx, my);
+        if (mlen > 0.1) {
+          dx = mx / mlen;
+          dy = my / mlen;
+        } else {
+          const map = { right: [1, 0], left: [-1, 0], down: [0, 1], up: [0, -1] };
+          [dx, dy] = (pl && map[pl.dir]) || [1, 0];
+        }
+      }
+      return { dx, dy, mag, hasManual };
+    }
+
+    function findAutoAimTarget(char, isUlt, opts = {}) {
       const pl = game.player;
       if (!pl || pl.dead) return null;
       const spec = char ? (isUlt ? char.ult : char.basic) : pl.char.basic;
-      const maxRange = (isUlt && char && char.id === "kim_hyunseung")
-        ? 2000
-        : Math.max(540, ((spec && spec.rangePx) || 240) + 220);
+      const maxRange = (isUlt && char && (char.id === "kim_hyunseung" || char.id === "jeon_hyunjun"))
+        ? 680
+        : Math.min(460, Math.max(260, ((spec && spec.rangePx) || 220) + 70));
+
+      const base = (typeof opts.baseDx === "number" && typeof opts.baseDy === "number")
+        ? { dx: opts.baseDx, dy: opts.baseDy }
+        : getBaseAimVector(isUlt, opts);
+      const baseAng = Math.atan2(base.dy, base.dx);
+      const MAX_CONE_RAD = 0.49; // ~28 deg forward cone
 
       let best = null;
       let bestKind = "monster";
-      let bestD = maxRange;
+      let bestDist = maxRange;
+      let bestAngDiff = 0;
+      let bestScore = Infinity;
+
+      const consider = (cand, kind, tx, ty) => {
+        const d = Math.hypot(tx - pl.x, ty - pl.y);
+        if (d > maxRange) return;
+        let angDiff = Math.atan2(ty - pl.y, tx - pl.x) - baseAng;
+        while (angDiff > Math.PI) angDiff -= Math.PI * 2;
+        while (angDiff < -Math.PI) angDiff += Math.PI * 2;
+        if (Math.abs(angDiff) > MAX_CONE_RAD) return;
+        if (window.WIRYE_MAP && WIRYE_MAP.hasLineOfSight && !WIRYE_MAP.hasLineOfSight(pl.x, pl.y, tx, ty, 3)) return;
+        const score = Math.abs(angDiff) * 260 + d;
+        if (score < bestScore) {
+          bestScore = score;
+          best = cand;
+          bestKind = kind;
+          bestDist = d;
+          bestAngDiff = angDiff;
+        }
+      };
 
       for (const m of game.monsters) {
         if (!canDamageMonster(m)) continue;
-        const d = Math.hypot(m.x - pl.x, m.y - pl.y);
-        if (d < bestD) { bestD = d; best = m; bestKind = "monster"; }
+        if (isNightHunterHiddenFromLocal(m.x, m.y, m.team, m.modeTag)) continue;
+        consider(m, "monster", m.x, m.y);
       }
       for (const rp of remotePlayers.values()) {
         if (!canDamageRemotePlayer(rp)) continue;
-        const d = Math.hypot(rp.x - pl.x, rp.y - pl.y);
-        if (d < bestD) { bestD = d; best = rp; bestKind = "player"; }
+        if (isNightHunterHiddenFromLocal(rp.x, rp.y, rp.team, null)) continue;
+        consider(rp, "player", rp.x, rp.y);
       }
       for (const c of game.effects) {
         if (c.type === "clone" && c.owner === "remote" && !c.isAlly && c.life > 0) {
-          const d = Math.hypot(c.x - pl.x, c.y - pl.y);
-          if (d < bestD) { bestD = d; best = c; bestKind = "clone"; }
+          if (isNightHunterHiddenFromLocal(c.x, c.y, c.fromTeam, null)) continue;
+          consider(c, "clone", c.x, c.y);
         }
       }
       if (!best) return null;
-      const dist = Math.hypot(best.x - pl.x, best.y - pl.y) || 1;
+      const dist = bestDist || 1;
+      const ASSIST_PULL = 0.32;
+      const MAX_ASSIST_RAD = 0.175; // ~10 deg max nudge
+      const appliedDelta = Math.max(-MAX_ASSIST_RAD, Math.min(MAX_ASSIST_RAD, bestAngDiff * ASSIST_PULL));
+      const assistedAng = baseAng + appliedDelta;
       return {
         target: best,
         kind: bestKind,
         x: best.x,
         y: best.y,
         dist,
-        dx: (best.x - pl.x) / dist,
-        dy: (best.y - pl.y) / dist
+        targetDx: (best.x - pl.x) / dist,
+        targetDy: (best.y - pl.y) / dist,
+        dx: Math.cos(assistedAng),
+        dy: Math.sin(assistedAng),
+        baseDx: base.dx,
+        baseDy: base.dy,
+        angDiff: bestAngDiff,
+        appliedDelta
       };
     }
 
     function nearestTargetDir() {
       const pl = game.player;
-      const locked = findAutoAimTarget(pl ? pl.char : null, false);
-      if (locked) return { dx: locked.dx, dy: locked.dy };
-      const map = { right: [1, 0], left: [-1, 0], down: [0, 1], up: [0, -1] };
-      const [dx, dy] = map[pl.dir] || [1, 0];
-      return { dx, dy };
+      const base = getBaseAimVector(false, { source: "key" });
+      const assisted = findAutoAimTarget(pl ? pl.char : null, false, { baseDx: base.dx, baseDy: base.dy });
+      if (assisted) return { dx: assisted.dx, dy: assisted.dy };
+      return { dx: base.dx, dy: base.dy };
     }
 
     function getMoveInputVector() {
@@ -2949,7 +3353,7 @@
 
     function triggerUniversalDash() {
       const pl = game.player;
-      if (!gameRunning || isAnyModalOpen() || isMatchInputFrozen() || pl.dead || pl.stunTimer > 0 || pl.uDashCd > 0) return;
+      if (!gameRunning || isAnyModalOpen() || isMatchInputFrozen() || pl.dead || pl.stunTimer > 0 || pl.rbcControlledTimer > 0 || (pl.rbcCapture && pl.rbcCarryTimer > 0) || pl.uDashCd > 0) return;
 
       const cfg = MOVEMENT_CONFIG.player;
       const { mx, my } = getMoveInputVector();
@@ -3021,7 +3425,7 @@
       if (!isCopied) pl.castRefundUsed = 0;
 
       if (char.id === "choi_yul") {
-        const pool = CHARACTERS.filter(c => c.id !== "choi_yul");
+        const pool = CHARACTERS.filter(c => c.id !== "choi_yul" && c.id !== "jeong_siwoo");
         const picked = pool[Math.floor(Math.random() * pool.length)];
         game.effects.push({ type: "prism_burst", x: pl.x, y: pl.y, r: 58, life: 20, maxLife: 20 });
         VFX_ENGINE.spawnRingBurst(game.particles, pl.x, pl.y, 46, "#C084FC", 14, "star");
@@ -3032,7 +3436,17 @@
         return;
       }
 
-      wsSend({ type: "skill", charId: char.id, isUlt, x: pl.x, y: pl.y, dx, dy, mag });
+      let skillMeta = null;
+      if (!isUlt && char.id === "lee_hyena") {
+        const cellPool = ["rbc", "wbc", "platelet"];
+        const pickedCell = (pl._nextHyenaCell && cellPool.includes(pl._nextHyenaCell))
+          ? pl._nextHyenaCell
+          : cellPool[Math.floor(Math.random() * 3)];
+        pl._nextHyenaCell = null;
+        skillMeta = { cell: pickedCell };
+      }
+
+      wsSend({ type: "skill", charId: char.id, isUlt, x: pl.x, y: pl.y, dx, dy, mag, meta: skillMeta });
 
       const ang = Math.atan2(dy, dx);
       if (Math.abs(dx) > 0.15) pl.lastFlipX = dx < 0;
@@ -3049,11 +3463,17 @@
       const d = v => Math.round(v * dmgScale);
 
       const hitLine = (len, w, dmg, opts = {}) => {
+        let effLen = len;
+        let wallHit = null;
+        if (!opts.pierceWalls && window.WIRYE_MAP && WIRYE_MAP.raycastFirstSolid) {
+          wallHit = WIRYE_MAP.raycastFirstSolid(pl.x, pl.y, dx, dy, len, Math.min(8, w * 0.4));
+          if (wallHit) effLen = Math.max(16, wallHit.dist);
+        }
         [...game.monsters].forEach(m => {
           const rx = m.x - pl.x, ry = m.y - pl.y;
           const proj = rx * dx + ry * dy;
           const perp = Math.abs(-rx * dy + ry * dx);
-          if (proj >= -10 && proj <= len + m.r && perp <= w + m.r) {
+          if (proj >= -10 && proj <= effLen + m.r && perp <= w + m.r) {
             const k = opts.knock || 0;
             damageMonster(m, dmg, k ? { ...opts, kx: dx * k, ky: dy * k } : opts);
           }
@@ -3062,7 +3482,7 @@
           const rx = rp.x - pl.x, ry = rp.y - pl.y;
           const proj = rx * dx + ry * dy;
           const perp = Math.abs(-rx * dy + ry * dx);
-          if (proj >= -10 && proj <= len + 18 && perp <= w + 18) {
+          if (proj >= -10 && proj <= effLen + 18 && perp <= w + 18) {
             const k = opts.knock || 0;
             damageRemotePlayer(rp, dmg, k ? { ...opts, kx: dx * k, ky: dy * k } : opts);
           }
@@ -3072,10 +3492,21 @@
             const rx = c.x - pl.x, ry = c.y - pl.y;
             const proj = rx * dx + ry * dy;
             const perp = Math.abs(-rx * dy + ry * dx);
-            if (proj >= -10 && proj <= len + 18 && perp <= w + 18) damageRemoteClone(c, dmg);
+            if (proj >= -10 && proj <= effLen + 18 && perp <= w + 18) damageRemoteClone(c, dmg);
           }
         }
-        damageBuildingsAlongRay(pl.x, pl.y, dx, dy, len, w, Math.round(dmg * (opts.bldMult || 0.9)), Math.max(8, opts.knock || 10));
+        if (opts.pierceWalls) {
+          damageBuildingsAlongRay(pl.x, pl.y, dx, dy, len, w, Math.round(dmg * (opts.bldMult || 0.9)), Math.max(8, opts.knock || 10));
+        } else if (wallHit) {
+          const force = Math.max(8, opts.knock || 10);
+          if (game.physics && window.PHYSICS_ENGINE) {
+            PHYSICS_ENGINE.applyImpulseRay(game.physics, pl.x, pl.y, dx, dy, effLen + 10, w + 12, force, dmg * 0.55, game.particles);
+          }
+          damageBuildingHit(wallHit.b, Math.round(dmg * (opts.bldMult || 0.9)), wallHit.hx, wallHit.hy, dx * force * 0.6, dy * force * 0.6);
+        } else {
+          damageBuildingsAlongRay(pl.x, pl.y, dx, dy, len, w, Math.round(dmg * (opts.bldMult || 0.9)), Math.max(8, opts.knock || 10));
+        }
+        return effLen;
       };
       const hitCone = (rad, spread, dmg, opts = {}) => {
         const check = (tx, ty, tr, fn) => {
@@ -3085,6 +3516,7 @@
             while (diff > Math.PI) diff -= Math.PI * 2;
             while (diff < -Math.PI) diff += Math.PI * 2;
             if (Math.abs(diff) <= spread) {
+              if (window.WIRYE_MAP && WIRYE_MAP.hasLineOfSight && !WIRYE_MAP.hasLineOfSight(pl.x, pl.y, tx, ty, 3)) return;
               const k = opts.knock || 0;
               fn({ ...opts, kx: (rx / (dist || 1)) * k, ky: (ry / (dist || 1)) * k });
             }
@@ -3106,12 +3538,17 @@
 
       if (!isUlt) {
         switch (char.id) {
-          case "kim_hyunseung":
-            game.effects.push({ type: "beam", style: "solar_lance", x: pl.x, y: pl.y, ang, len: 270, w: 14, color: "#FB923C", core: "#FEF08A", life: 16, maxLife: 16 });
+          case "kim_hyunseung": {
+            const hWall = window.WIRYE_MAP && WIRYE_MAP.raycastFirstSolid
+              ? WIRYE_MAP.raycastFirstSolid(pl.x, pl.y, dx, dy, 270, 6)
+              : null;
+            const beamLenVis = hWall ? Math.max(18, hWall.dist) : 270;
+            game.effects.push({ type: "beam", style: "solar_lance", x: pl.x, y: pl.y, ang, len: beamLenVis, w: 14, color: "#FB923C", core: "#FEF08A", life: 16, maxLife: 16 });
             VFX_ENGINE.addShake(game.vfx, 4.2, -dx, -dy);
-            VFX_ENGINE.spawnBeamParticles(game.particles, pl.x, pl.y, ang, 270, 14, "#FB923C", "#FEF08A", 14);
+            VFX_ENGINE.spawnBeamParticles(game.particles, pl.x, pl.y, ang, beamLenVis, 14, "#FB923C", "#FEF08A", 14);
             hitLine(270, 16, d(92));
             break;
+          }
           case "kim_gyua": {
             game.effects.push({ type: "bow_arc", x: pl.x, y: pl.y, ang, r: 24, life: 14, maxLife: 14 });
             const ax = !WIRYE_MAP.isSolid(pl.x + dx * 14, pl.y + dy * 14, 4) ? pl.x + dx * 14 : pl.x;
@@ -3143,12 +3580,20 @@
             VFX_ENGINE.spawnSlashSparks(game.particles, pl.x, pl.y, ang, 130, 1.0, "#818CF8", 12);
             hitCone(130, 1.0, d(74));
             break;
-          case "kwon_dokyung":
-            for (let i = 1; i <= 6; i++) game.effects.push({ type: "spike", x: pl.x + dx * i * 36, y: pl.y + dy * i * 36, delay: i * 2, life: 24, maxLife: 24, color: "#A3E635" });
+          case "kwon_dokyung": {
+            const kWall = window.WIRYE_MAP && WIRYE_MAP.raycastFirstSolid
+              ? WIRYE_MAP.raycastFirstSolid(pl.x, pl.y, dx, dy, 230, 8)
+              : null;
+            const kLen = kWall ? Math.max(24, kWall.dist) : 230;
+            for (let i = 1; i <= 6; i++) {
+              if (i * 36 > kLen + 10) break;
+              game.effects.push({ type: "spike", x: pl.x + dx * i * 36, y: pl.y + dy * i * 36, delay: i * 2, life: 24, maxLife: 24, color: "#A3E635" });
+            }
             VFX_ENGINE.addShake(game.vfx, 3.4, -dx, -dy);
-            VFX_ENGINE.spawnBeamParticles(game.particles, pl.x, pl.y, ang, 230, 18, "#A3E635", "#ECFCCB", 12);
+            VFX_ENGINE.spawnBeamParticles(game.particles, pl.x, pl.y, ang, kLen, 18, "#A3E635", "#ECFCCB", 12);
             hitLine(230, 19, d(80), { slow: 66 });
             break;
+          }
           case "jang_kijun":
             if (pl.giraffeTimer > 0) {
               game.effects.push({ type: "cone", style: "giraffe_stomp", x: pl.x, y: pl.y, ang, r: 135, spread: 1.15, color: "#FACC15", life: 15, maxLife: 15 });
@@ -3178,6 +3623,109 @@
             VFX_ENGINE.spawnSlashSparks(game.particles, pl.x, pl.y, ang, br, 1.1, "#FB7185", 13);
             hitCone(br, 1.1, d(84), { knock: pl.berserkTimer > 0 ? 8 : 5 });
             break;
+          case "lee_hyena": {
+            const cell = (skillMeta && skillMeta.cell) || "rbc";
+            if (cell === "rbc") {
+              let picked = null, pickedKind = null, bestD = 260;
+              for (const m of game.monsters) {
+                if (!canDamageMonster(m) || m.stationary || m.kind === "boss") continue;
+                const dist = Math.hypot(m.x - pl.x, m.y - pl.y);
+                if (dist <= bestD && (!WIRYE_MAP.hasLineOfSight || WIRYE_MAP.hasLineOfSight(pl.x, pl.y, m.x, m.y, 3))) {
+                  bestD = dist; picked = m; pickedKind = "monster";
+                }
+              }
+              for (const rp of remotePlayers.values()) {
+                if (!canDamageRemotePlayer(rp)) continue;
+                const dist = Math.hypot(rp.x - pl.x, rp.y - pl.y);
+                if (dist <= bestD && (!WIRYE_MAP.hasLineOfSight || WIRYE_MAP.hasLineOfSight(pl.x, pl.y, rp.x, rp.y, 3))) {
+                  bestD = dist; picked = rp; pickedKind = "player";
+                }
+              }
+              if (picked) {
+                if (pickedKind === "monster") {
+                  picked.vx = 0; picked.vy = 0;
+                  picked.stun = Math.max(picked.stun || 0, 14);
+                  picked.tx = picked.x; picked.ty = picked.y;
+                } else {
+                  picked.tx = picked.x; picked.ty = picked.y;
+                }
+                pl.rbcCapture = {
+                  kind: pickedKind,
+                  id: picked.id,
+                  nick: picked.nick || picked.name || "대상",
+                  x: picked.x,
+                  y: picked.y,
+                  dir: picked.dir || "down",
+                  lastFlipX: !!picked.lastFlipX,
+                  moving: false
+                };
+                pl.rbcCarryTimer = 180;
+                if (onlineMode) {
+                  if (pickedKind === "monster") {
+                    wsSend({ type: "drag_monster", mid: picked.id, x: Math.round(picked.x), y: Math.round(picked.y), lockMs: 1100 });
+                  } else {
+                    wsSend({
+                      type: "drag_player",
+                      targetId: picked.id,
+                      x: Math.round(picked.x),
+                      y: Math.round(picked.y),
+                      dir: picked.dir || "down",
+                      lastFlipX: !!picked.lastFlipX,
+                      moving: false,
+                      lockMs: 1100,
+                      mode: "basic"
+                    });
+                  }
+                }
+                game.effects.push({ type: "rbc_grab", x: picked.x, y: picked.y, r: 28, ang, life: 16, maxLife: 16 });
+                VFX_ENGINE.addShake(game.vfx, 4.5, dx, dy);
+                VFX_ENGINE.spawnHitSparks(game.particles, picked.x, picked.y, "#F43F5E", 10, 4.5);
+                addFloatText(picked.x, picked.y - 42, "🔴 적혈구 시점 조종! (방향키 이동 · 무적)", "#FDA4AF", true);
+              } else {
+                pl.rbcCapture = null;
+                pl.rbcCarryTimer = 0;
+                game.effects.push({ type: "rbc_grab", x: pl.x + dx * 38, y: pl.y + dy * 38, r: 26, ang, life: 16, maxLife: 16 });
+                VFX_ENGINE.spawnHitSparks(game.particles, pl.x + dx * 24, pl.y + dy * 24, "#F43F5E", 8, 4.0);
+                addFloatText(pl.x, pl.y - 42, "🔴 적혈구 (범위 내 대상 없음)", "#FDA4AF");
+              }
+            } else if (cell === "wbc") {
+              for (let k = -1; k <= 1; k++) {
+                const a = ang + k * 0.42;
+                const sx = pl.x + Math.cos(a) * 18;
+                const sy = pl.y + Math.sin(a) * 18;
+                game.effects.push({
+                  type: "wbc_orb",
+                  ownerId: myServerId || "local_self",
+                  fromTeam: pl.team || null,
+                  x: sx, y: sy,
+                  vx: Math.cos(a) * 5.4, vy: Math.sin(a) * 5.4,
+                  life: 150, maxLife: 150,
+                  dmg: d(68), stun: 8
+                });
+              }
+              VFX_ENGINE.addShake(game.vfx, 3.0, dx, dy);
+              VFX_ENGINE.spawnHitSparks(game.particles, pl.x + dx * 16, pl.y + dy * 16, "#BAE6FD", 10, 4.4);
+              addFloatText(pl.x, pl.y - 42, "⚪ 백혈구 출격!", "#BAE6FD");
+            } else {
+              const healAmt = Math.round(pl.maxHp * 0.50);
+              const nextHp = Math.max(pl.hp, Math.min(pl.maxHp, pl.hp + healAmt));
+              const gained = Math.max(0, Math.round(nextHp - pl.hp));
+              pl.hp = nextHp;
+              game.effects.push({ type: "platelet_heal", x: pl.x, y: pl.y, life: 28, maxLife: 28 });
+              VFX_ENGINE.spawnHealParticles(game.particles, pl.x, pl.y, 48, 14);
+              addFloatText(pl.x, pl.y - 42, gained > 0 ? `🟡 혈소판 +${gained} HP` : "🟡 혈소판 (체력 최대)", "#FDE047", gained > 0);
+            }
+            break;
+          }
+          case "jeong_siwoo":
+            break;
+          case "jeon_hyunjun":
+            moveWithSlide(pl, dx * 18, dy * 18, isSolidForPlayer, plCfg.collisionRadius);
+            game.effects.push({ type: "cone", style: "taekwondo_kick", x: pl.x, y: pl.y, ang, r: 132, spread: 1.05, color: "#38BDF8", life: 13, maxLife: 13 });
+            VFX_ENGINE.addShake(game.vfx, 4.4, dx, dy);
+            VFX_ENGINE.spawnSlashSparks(game.particles, pl.x, pl.y, ang, 132, 1.05, "#38BDF8", 14);
+            hitCone(132, 1.05, d(88), { knock: 12 });
+            break;
         }
       } else {
         showToast(`[궁극기] ${char.name}: ${char.ult.name}`);
@@ -3193,7 +3741,7 @@
               const ex = pl.x + dx * (110 + k * 140), ey = pl.y + dy * (110 + k * 140);
               game.effects.push(VFX_ENGINE.makeLightningEffect(pl.x, pl.y, ex, ey, "#FEF08A", 14));
             }
-            hitLine(beamLen, 34, d(265), { via: "global_beam", knock: 16, bldMult: 1.45 });
+            hitLine(beamLen, 34, d(265), { via: "global_beam", knock: 16, bldMult: 1.45, pierceWalls: true });
             break;
           }
           case "kim_gyua":
@@ -3316,46 +3864,143 @@
             game.effects.push({ type: "berserk_cyclone", x: pl.x, y: pl.y, r: 118, life: 32, maxLife: 32 });
             VFX_ENGINE.spawnRingBurst(game.particles, pl.x, pl.y, 115, "#F43F5E", 28, "star");
             break;
+          case "lee_hyena": {
+            VFX_ENGINE.addShake(game.vfx, 11);
+            VFX_ENGINE.addFlash(game.vfx, "#F43F5E", 0.20);
+            if (typeof releaseAllCirculatoryCarries === "function") releaseAllCirculatoryCarries(true);
+            for (let ei = game.effects.length - 1; ei >= 0; ei--) {
+              if (game.effects[ei].type === "circulatory_system" && game.effects[ei].owner === "self") {
+                game.effects.splice(ei, 1);
+              }
+            }
+            const lungKinds = ["rbc", "wbc", "rbc", "platelet", "rbc", "wbc"];
+            const sysKinds = ["rbc", "wbc", "rbc", "platelet", "rbc", "wbc", "rbc", "platelet"];
+            const cells = [];
+            lungKinds.forEach((kind, idx) => {
+              cells.push({ kind, loop: "lung", phase: idx / lungKinds.length, speed: 0.009, hitCd: 0, carryId: null, carryKind: null });
+            });
+            sysKinds.forEach((kind, idx) => {
+              cells.push({ kind, loop: "systemic", phase: idx / sysKinds.length, speed: 0.0075, hitCd: 0, carryId: null, carryKind: null });
+            });
+            game.effects.push({
+              type: "circulatory_system",
+              owner: "self",
+              ownerId: myServerId || "local_self",
+              cx: pl.x, cy: pl.y, x: pl.x, y: pl.y,
+              rx: 175, ry: 135,
+              cells,
+              life: 360, maxLife: 360
+            });
+            VFX_ENGINE.spawnRingBurst(game.particles, pl.x, pl.y, 130, "#FB7185", 22, "star");
+            addFloatText(pl.x, pl.y - 44, "🫀 순환계 전개!", "#FDA4AF", true);
+            break;
+          }
+          case "jeong_siwoo": {
+            const innerR = 280;
+            const outerR = 460;
+            pl.bombCoreGlow = 1;
+            VFX_ENGINE.addShake(game.vfx, 24);
+            VFX_ENGINE.addFlash(game.vfx, "#FEF08A", 0.34);
+            VFX_ENGINE.addHitstop(game.vfx, 3);
+            game.effects.push({ type: "self_destruct_blast", x: pl.x, y: pl.y, innerR, outerR, life: 36, maxLife: 36 });
+            game.effects.push(VFX_ENGINE.makeCracksEffect(pl.x, pl.y, innerR, "#F97316", 54));
+            VFX_ENGINE.spawnRingBurst(game.particles, pl.x, pl.y, innerR, "#FEF08A", 28, "star");
+            VFX_ENGINE.spawnRingBurst(game.particles, pl.x, pl.y, outerR, "#F97316", 26, "rock");
+            damageBuildingsInCircle(pl.x, pl.y, innerR, 650, 18);
+            damageBuildingsInCircle(pl.x, pl.y, outerR, 260, 12);
+
+            // Deal all damage before marking player dead so online hit packets dispatch cleanly
+            for (const m of [...game.monsters]) {
+              if (!canDamageMonster(m)) continue;
+              const rx = m.x - pl.x, ry = m.y - pl.y;
+              const dist = Math.hypot(rx, ry);
+              const inv = 1 / (dist || 1);
+              if (dist <= innerR + (m.r || 14)) {
+                const dmgVal = (m.kind === "boss" || m.kind === "mana_stone") ? 850 : 2500;
+                damageMonster(m, dmgVal, { via: "self_destruct", stun: 45, kx: rx * inv * 18, ky: ry * inv * 18 });
+              } else if (dist <= outerR + (m.r || 14)) {
+                const t = Math.max(0, 1 - (dist - innerR) / (outerR - innerR));
+                damageMonster(m, Math.round(140 + 110 * t), { via: "self_destruct", slow: 60, kx: rx * inv * 12, ky: ry * inv * 12 });
+              }
+            }
+            for (const rp of remotePlayers.values()) {
+              if (!canDamageRemotePlayer(rp)) continue;
+              const rx = rp.x - pl.x, ry = rp.y - pl.y;
+              const dist = Math.hypot(rx, ry);
+              const inv = 1 / (dist || 1);
+              if (dist <= innerR + 18) {
+                damageRemotePlayer(rp, 2500, { via: "self_destruct", stun: 45, kx: rx * inv * 18, ky: ry * inv * 18 });
+              } else if (dist <= outerR + 18) {
+                const t = Math.max(0, 1 - (dist - innerR) / (outerR - innerR));
+                damageRemotePlayer(rp, Math.round(150 + 120 * t), { via: "self_destruct", slow: 60, kx: rx * inv * 12, ky: ry * inv * 12 });
+              }
+            }
+            for (const c of game.effects) {
+              if (c.type === "clone" && c.owner === "remote" && !c.isAlly && c.life > 0) {
+                if (Math.hypot(c.x - pl.x, c.y - pl.y) <= outerR + 18) damageRemoteClone(c, 500);
+              }
+            }
+
+            pl.hp = 0;
+            pl.dead = true;
+            pl.physVx = 0;
+            pl.physVy = 0;
+            pl.rbcCarryTimer = 0;
+            pl.rbcCapture = null;
+            pl.selfDestructRespawnReset = true;
+            accountProfile.deaths = (accountProfile.deaths || 0) + 1;
+            saveAccountProfile(getKillAccountKey(), true);
+            matchRespawnEndsAt = performance.now() + (matchState.phase === "active" ? 4000 : 0);
+            if (typeof updateRespawnModalUI === "function") updateRespawnModalUI();
+            document.getElementById("respawn-modal").classList.remove("hidden");
+            if (netTransport === "ws") wsSend({ type: "player_died", cause: "self_destruct", lifeSeq: pl.lifeSeq || 1 });
+            break;
+          }
+          case "jeon_hyunjun": {
+            VFX_ENGINE.addShake(game.vfx, 13, -dx, -dy);
+            VFX_ENGINE.addFlash(game.vfx, "#38BDF8", 0.22);
+            VFX_ENGINE.addHitstop(game.vfx, 2);
+            VFX_ENGINE.spawnRingBurst(game.particles, pl.x + dx * 20, pl.y + dy * 20, 56, "#38BDF8", 18, "streak");
+            game.effects.push({
+              type: "ki_wave",
+              owner: "self",
+              ownerId: myServerId || "local_self",
+              x: pl.x + dx * 22,
+              y: pl.y + dy * 22,
+              dx,
+              dy,
+              speed: 12.5,
+              r: 42,
+              dmg: d(265),
+              life: 130,
+              maxLife: 130,
+              hitIds: new Set()
+            });
+            addFloatText(pl.x, pl.y - 40, "장풍!", "#7DD3FC", true);
+            break;
+          }
         }
       }
     }
 
     function tryFireAttack(isUlt, opts = {}) {
       const pl = game.player;
-      if (!gameRunning || isAnyModalOpen() || isMatchInputFrozen() || pl.dead || pl.stunTimer > 0) return false;
+      if (!gameRunning || isAnyModalOpen() || isMatchInputFrozen() || pl.dead || pl.stunTimer > 0 || pl.rbcControlledTimer > 0 || (pl.rbcCapture && pl.rbcCarryTimer > 0)) return false;
       if (isUlt && pl.ultCd > 0) return false;
       if (!isUlt && pl.atkCd > 0) return false;
 
       const spec = isUlt ? pl.char.ult : pl.char.basic;
-      let dx = 0, dy = 0, mag = 0.75;
-      const locked = findAutoAimTarget(pl.char, isUlt);
-      if (locked) {
-        dx = locked.dx;
-        dy = locked.dy;
-        mag = Math.min(1, Math.max(0.25, locked.dist / (spec.rangePx || 180)));
-      } else if (opts.source === "touch" && typeof opts.dx === "number" && (opts.mag || 0) >= 0.16) {
-        dx = opts.dx;
-        dy = opts.dy;
-        mag = Math.min(1, Math.max(0.25, opts.mag));
-      } else if (inputMode === "pc" && game.mouse.inside && opts.source !== "key") {
-        const { camX, camY, zoom } = getCamera();
-        const wx = camX + game.mouse.x / zoom;
-        const wy = camY + game.mouse.y / zoom;
-        const rx = wx - pl.x, ry = wy - pl.y;
-        const dist = Math.hypot(rx, ry);
-        if (dist >= 1e-3) {
-          dx = rx / dist; dy = ry / dist;
-          mag = Math.min(1, Math.max(0.25, dist / (spec.rangePx || 180)));
-        }
-      }
-      if (dx === 0 && dy === 0) {
-        const { mx, my } = getMoveInputVector();
-        const mlen = Math.hypot(mx, my);
-        if (mlen > 0.1) {
-          dx = mx / mlen; dy = my / mlen;
-        } else {
-          const map = { right: [1, 0], left: [-1, 0], down: [0, 1], up: [0, -1] };
-          [dx, dy] = map[pl.dir] || [1, 0];
+      if (!isUlt && (!spec || spec.disabled)) return false;
+      const base = getBaseAimVector(isUlt, opts);
+      let dx = base.dx;
+      let dy = base.dy;
+      let mag = base.mag;
+      const assisted = findAutoAimTarget(pl.char, isUlt, { ...opts, baseDx: dx, baseDy: dy });
+      if (assisted) {
+        dx = assisted.dx;
+        dy = assisted.dy;
+        if (!base.hasManual) {
+          mag = Math.min(1, Math.max(0.25, assisted.dist / (spec.rangePx || 180)));
         }
       }
 
@@ -3380,11 +4025,22 @@
       const joyBase = document.getElementById("joy-base");
       const joyKnob = document.getElementById("joy-knob");
       let joyPid = null;
+      const activePadCancels = [];
+
+      const cancelJoy = () => {
+        if (joyPid !== null) {
+          try { joyBase.releasePointerCapture(joyPid); } catch (_) {}
+          joyPid = null;
+        }
+        joyKnob.style.transform = "translate(0,0)";
+        game.joy.dx = 0;
+        game.joy.dy = 0;
+      };
 
       const updateJoy = (cx, cy) => {
         const r = joyBase.getBoundingClientRect();
         const ox = r.left + r.width / 2, oy = r.top + r.height / 2;
-        const maxR = r.width / 2 - 16;
+        const maxR = Math.max(10, r.width / 2 - 16);
         let dx = cx - ox, dy = cy - oy;
         const d = Math.hypot(dx, dy);
         if (d > maxR) { dx = (dx / d) * maxR; dy = (dy / d) * maxR; }
@@ -3393,10 +4049,24 @@
       };
       joyBase.addEventListener("pointerdown", e => {
         if (e.pointerType === "touch") { inputMode = "touch"; applyInputModeUI(); }
-        joyPid = e.pointerId; joyBase.setPointerCapture(e.pointerId); updateJoy(e.clientX, e.clientY);
+        if (isLocalControlsLockedByRbc()) {
+          e.preventDefault();
+          cancelTouchControlsForLock();
+          return;
+        }
+        joyPid = e.pointerId;
+        try { joyBase.setPointerCapture(e.pointerId); } catch (_) {}
+        updateJoy(e.clientX, e.clientY);
       });
-      joyBase.addEventListener("pointermove", e => { if (e.pointerId === joyPid) updateJoy(e.clientX, e.clientY); });
-      const endJoy = e => { if (e.pointerId !== joyPid) return; joyPid = null; joyKnob.style.transform = "translate(0,0)"; game.joy.dx = 0; game.joy.dy = 0; };
+      joyBase.addEventListener("pointermove", e => {
+        if (e.pointerId !== joyPid) return;
+        if (isLocalControlsLockedByRbc()) {
+          cancelTouchControlsForLock();
+          return;
+        }
+        updateJoy(e.clientX, e.clientY);
+      });
+      const endJoy = e => { if (e.pointerId !== joyPid) return; cancelJoy(); };
       joyBase.addEventListener("pointerup", endJoy);
       joyBase.addEventListener("pointercancel", endJoy);
 
@@ -3404,6 +4074,16 @@
         const pad = document.getElementById(padId);
         const knob = document.getElementById(knobId);
         let pid = null;
+
+        const cancelPad = () => {
+          if (pid !== null) {
+            try { pad.releasePointerCapture(pid); } catch (_) {}
+            pid = null;
+          }
+          knob.style.transform = "translate(0,0)";
+          if (game.aim.isUlt === isUlt) game.aim.active = false;
+        };
+        activePadCancels.push(cancelPad);
 
         const updateAim = (cx, cy) => {
           const r = pad.getBoundingClientRect();
@@ -3419,16 +4099,27 @@
 
         pad.addEventListener("pointerdown", e => {
           if (e.pointerType === "touch") { inputMode = "touch"; applyInputModeUI(); }
-          if (isAnyModalOpen() || isMatchInputFrozen() || game.player.dead || game.player.stunTimer > 0) return;
+          if (isAnyModalOpen() || isMatchInputFrozen() || game.player.dead || game.player.stunTimer > 0 || game.player.rbcControlledTimer > 0 || (game.player.rbcCapture && game.player.rbcCarryTimer > 0)) {
+            cancelTouchControlsForLock();
+            return;
+          }
           if ((isUlt && game.player.ultCd > 0) || (!isUlt && game.player.atkCd > 0)) return;
-          pid = e.pointerId; pad.setPointerCapture(e.pointerId);
+          pid = e.pointerId;
+          try { pad.setPointerCapture(e.pointerId); } catch (_) {}
           updateAim(e.clientX, e.clientY);
         });
-        pad.addEventListener("pointermove", e => { if (e.pointerId === pid) updateAim(e.clientX, e.clientY); });
+        pad.addEventListener("pointermove", e => {
+          if (e.pointerId !== pid) return;
+          if (isLocalControlsLockedByRbc()) {
+            cancelTouchControlsForLock();
+            return;
+          }
+          updateAim(e.clientX, e.clientY);
+        });
         const release = e => {
           if (e.pointerId !== pid) return;
           pid = null; knob.style.transform = "translate(0,0)";
-          if (isAnyModalOpen() || isMatchInputFrozen() || game.player.dead) {
+          if (isAnyModalOpen() || isMatchInputFrozen() || game.player.dead || game.player.rbcControlledTimer > 0 || (game.player.rbcCapture && game.player.rbcCarryTimer > 0)) {
             game.aim.active = false;
             return;
           }
@@ -3442,10 +4133,18 @@
       bindDragBtn("atk-pad", "atk-knob", false);
       bindDragBtn("ult-pad", "ult-knob", true);
 
+      cancelTouchControlsForLock = () => {
+        cancelJoy();
+        for (const fn of activePadCancels) fn();
+        game.aim.active = false;
+        game.mouse.leftDown = false;
+      };
+
       const dashPad = document.getElementById("dash-pad");
       dashPad.addEventListener("pointerdown", e => {
         e.preventDefault();
         if (e.pointerType === "touch") { inputMode = "touch"; applyInputModeUI(); }
+        if (isLocalControlsLockedByRbc()) { cancelTouchControlsForLock(); return; }
         triggerUniversalDash();
       });
 
@@ -3655,16 +4354,27 @@
       totalKills: document.getElementById("hud-total-kills"),
       net: document.getElementById("hud-net"),
       zone: document.getElementById("zone-banner"),
+      rbcLockBanner: document.getElementById("rbc-lock-banner"),
+      joyBase: document.getElementById("joy-base"),
+      joyLock: document.getElementById("joy-lock"),
+      dashLock: document.getElementById("dash-lock"),
+      ultLock: document.getElementById("ult-lock"),
+      atkLock: document.getElementById("atk-lock"),
+      dashPad: document.getElementById("dash-pad"),
+      ultPad: document.getElementById("ult-pad"),
       buffGiraffe: document.getElementById("buff-giraffe"),
       buffBerserk: document.getElementById("buff-berserk"),
       buffTrail: document.getElementById("buff-trail"),
+      buffRbc: document.getElementById("buff-rbc"),
       buffSlow: document.getElementById("buff-slow"),
       atkCd: document.getElementById("atk-cd"),
       ultCd: document.getElementById("ult-cd"),
       dashCd: document.getElementById("dash-cd"),
+      atkPad: document.getElementById("atk-pad"),
       pcAtkName: document.getElementById("pc-atk-name"),
       pcAtkFill: document.getElementById("pc-atk-fill"),
       pcAtkCd: document.getElementById("pc-atk-cd"),
+      pcAtkSlot: document.getElementById("pc-slot-atk"),
       pcUltName: document.getElementById("pc-ult-name"),
       pcUltFill: document.getElementById("pc-ult-fill"),
       pcUltCd: document.getElementById("pc-ult-cd"),
@@ -3696,9 +4406,70 @@
     function setHudShadow(k, el, val) {
       if (el && hudCache[k] !== val) { hudCache[k] = val; el.style.boxShadow = val; }
     }
+    function setHudOpacity(k, el, val) {
+      if (el && hudCache[k] !== val) { hudCache[k] = val; el.style.opacity = val; }
+    }
     function setHudHidden(k, el, hide) {
       const h = !!hide;
       if (el && hudCache[k] !== h) { hudCache[k] = h; el.classList.toggle("hidden", h); }
+    }
+
+    function releaseRbcCapture() {
+      const pl = game && game.player;
+      if (!pl) return;
+      const cap = pl.rbcCapture;
+      if (cap) {
+        if (cap.kind === "monster") {
+          const m = game.monsters.find(mm => mm.id === cap.id);
+          const rx = Math.round(m ? m.x : cap.x);
+          const ry = Math.round(m ? m.y : cap.y);
+          if (m) {
+            m.tx = rx; m.ty = ry; m.vx = 0; m.vy = 0;
+            m.stun = Math.max(m.stun || 0, 10);
+          }
+          localRbcMonGrace.set(cap.id, Date.now() + 950);
+          if (onlineMode) wsSend({ type: "drag_release", mid: cap.id, x: rx, y: ry });
+        } else if (cap.kind === "player") {
+          const rp = remotePlayers.get(cap.id);
+          const rx = Math.round(cap.x);
+          const ry = Math.round(cap.y);
+          if (rp) {
+            rp.x = rx; rp.y = ry; rp.tx = rx; rp.ty = ry; rp.moving = false;
+          }
+          localRbcPlayerGrace.set(cap.id, Date.now() + 950);
+          if (onlineMode) wsSend({ type: "drag_release", targetId: cap.id, x: rx, y: ry });
+        }
+      }
+      pl.rbcCapture = null;
+      pl.rbcCarryTimer = 0;
+    }
+
+    function releaseAllCirculatoryCarries(sendNet = true) {
+      if (!game || !Array.isArray(game.effects)) return;
+      const now = Date.now();
+      for (const e of game.effects) {
+        if (!e || e.type !== "circulatory_system" || e.visualOnly || !Array.isArray(e.cells)) continue;
+        for (const c of e.cells) {
+          if (!c || c.kind !== "rbc" || !c.carryId) continue;
+          if (c.carryKind === "monster") {
+            const rm = game.monsters.find(mm => mm.id === c.carryId);
+            const rx = Math.round(rm ? rm.x : (e.cx || e.x || 0));
+            const ry = Math.round(rm ? rm.y : (e.cy || e.y || 0));
+            if (rm) { rm.tx = rx; rm.ty = ry; rm.vx = 0; rm.vy = 0; }
+            localRbcMonGrace.set(c.carryId, now + 950);
+            if (sendNet && onlineMode) wsSend({ type: "drag_release", mid: c.carryId, x: rx, y: ry });
+          } else if (c.carryKind === "player") {
+            const rrp = remotePlayers.get(c.carryId);
+            const rx = Math.round(rrp ? rrp.x : (e.cx || e.x || 0));
+            const ry = Math.round(rrp ? rrp.y : (e.cy || e.y || 0));
+            if (rrp) { rrp.tx = rx; rrp.ty = ry; rrp.moving = false; }
+            localRbcPlayerGrace.set(c.carryId, now + 950);
+            if (sendNet && onlineMode) wsSend({ type: "drag_release", targetId: c.carryId, x: rx, y: ry });
+          }
+          c.carryId = null;
+          c.carryKind = null;
+        }
+      }
     }
 
     function updateGame() {
@@ -3729,20 +4500,119 @@
         if (pl.slowTimer > 0) pl.slowTimer--;
         if (pl.giraffeTimer > 0) pl.giraffeTimer--;
         if (pl.berserkTimer > 0) pl.berserkTimer--;
+        if (pl.rbcControlledTimer > 0) pl.rbcControlledTimer--;
+        if (pl.rbcCarryTimer > 0) {
+          if (--pl.rbcCarryTimer === 0) releaseRbcCapture();
+        }
+        if (pl.bombCoreGlow > 0) pl.bombCoreGlow = Math.max(0, pl.bombCoreGlow - 0.04);
 
         if (game.tick % 5 === 0) {
           if (pl.berserkTimer > 0) VFX_ENGINE.spawnHitSparks(game.particles, pl.x + (Math.random() - 0.5) * 28, pl.y + 8, "#F43F5E", 1, 2.2);
           if (pl.giraffeTimer > 0) VFX_ENGINE.spawnHitSparks(game.particles, pl.x + (Math.random() - 0.5) * 28, pl.y + 8, "#FACC15", 1, 2.2);
         }
 
-        if (inputMode === "pc" && !isAnyModalOpen() && !isMatchInputFrozen() && (game.mouse.leftDown || game.codes["KeyE"]) && pl.atkCd === 0 && pl.stunTimer === 0) {
+        if (inputMode === "pc" && !isAnyModalOpen() && !isMatchInputFrozen() && !(pl.rbcControlledTimer > 0) && !(pl.rbcCapture && pl.rbcCarryTimer > 0) && !(ch.basic && ch.basic.disabled) && (game.mouse.leftDown || game.codes["KeyE"]) && pl.atkCd === 0 && pl.stunTimer === 0) {
           tryFireAttack(false, { source: game.codes["KeyE"] && !game.mouse.leftDown ? "key" : "mouse" });
         }
 
         const prevFlipX = pl.lastFlipX;
         const wasDashing = pl.uDashTimer > 0 || pl.dodgeTimer > 0;
         let vx = 0, vy = 0;
-        if (pl.stunTimer === 0 && !isAnyModalOpen() && !isMatchInputFrozen()) {
+
+        if (pl.rbcControlledTimer > 0) {
+          // Victim possessed by enemy RBC: cannot self-move, cast, or dash
+          pl.uDashTimer = 0;
+          pl.dodgeTimer = 0;
+          pl.physVx = 0;
+          pl.physVy = 0;
+          cancelTouchControlsForLock();
+          if (game.tick % 6 === 0) {
+            game.effects.push({ type: "rbc_grab", x: pl.x, y: pl.y, r: 26, ang: pl.rbcDragAngle || 0, life: 12, maxLife: 12 });
+          }
+        } else if (pl.rbcCapture && pl.rbcCarryTimer > 0 && !isMatchInputFrozen()) {
+          // Lee Hyena POV possession: own body stays stationary & invulnerable, inputs steer captured target direction only
+          pl.moving = false;
+          pl.uDashTimer = 0;
+          pl.dodgeTimer = 0;
+          const cap = pl.rbcCapture;
+          const { mx, my } = getMoveInputVector();
+          const len = Math.hypot(mx, my);
+          let kept = false;
+
+          if (cap.kind === "monster") {
+            const m = game.monsters.find(mm => mm.id === cap.id);
+            if (m && canDamageMonster(m) && !m.stationary) {
+              kept = true;
+              const ctrlSpd = Math.max(3.6, (m.spd || 2.4) * 1.55);
+              if (len > plCfg.inputDeadzone) {
+                const tvx = (mx / Math.max(1, len)) * ctrlSpd;
+                const tvy = (my / Math.max(1, len)) * ctrlSpd;
+                moveWithSlide(m, tvx, tvy, isSolid, (m.r || 16) * 0.65);
+                if (matchState.phase !== "open_world" && matchState.arena && window.GAME_MODES) {
+                  const cl = GAME_MODES.clampToArena(matchState.arena, m.x, m.y, m.r || 18);
+                  if (cl.clamped) { m.x = cl.x; m.y = cl.y; }
+                }
+                if (Math.abs(tvx) > 0.15) m.lastFlipX = tvx < 0;
+                m.animPhase = (typeof m.animPhase === "number" ? m.animPhase : 0) + 0.22;
+              }
+              m.tx = m.x; m.ty = m.y;
+              m.vx = 0; m.vy = 0;
+              m.stun = Math.max(m.stun || 0, 14);
+              cap.x = m.x; cap.y = m.y;
+              if (onlineMode && game.tick % 2 === 0) {
+                wsSend({ type: "drag_monster", mid: m.id, x: Math.round(m.x), y: Math.round(m.y), lockMs: 1100 });
+              }
+            }
+          } else if (cap.kind === "player") {
+            const rp = remotePlayers.get(cap.id);
+            if (rp && canDamageRemotePlayer(rp)) {
+              kept = true;
+              const targetChar = CHARACTERS.find(c => c.id === rp.charId) || CHARACTERS[0];
+              const ctrlSpd = getPlayerMoveSpeed({ char: targetChar });
+              if (len > plCfg.inputDeadzone) {
+                const prevCapX = cap.x, prevCapY = cap.y;
+                const tvx = (mx / Math.max(1, len)) * ctrlSpd;
+                const tvy = (my / Math.max(1, len)) * ctrlSpd;
+                moveWithSlide(cap, tvx, tvy, isSolid, plCfg.collisionRadius);
+                if (matchState.phase !== "open_world" && matchState.arena && window.GAME_MODES) {
+                  const cl = GAME_MODES.clampToArena(matchState.arena, cap.x, cap.y, 12);
+                  if (cl.clamped) { cap.x = cl.x; cap.y = cl.y; }
+                }
+                if (matchState.useOpenWorldSafeZone && WIRYE_MAP.isSafeZone(cap.x, cap.y)) {
+                  cap.x = prevCapX; cap.y = prevCapY;
+                }
+                cap.moving = true;
+                if (Math.abs(tvx) > 0.15) cap.lastFlipX = tvx < 0;
+                if (Math.abs(tvx) > Math.abs(tvy)) cap.dir = tvx > 0 ? "right" : "left";
+                else cap.dir = tvy > 0 ? "down" : "up";
+              } else {
+                cap.moving = false;
+              }
+              rp.x = cap.x; rp.y = cap.y;
+              rp.tx = cap.x; rp.ty = cap.y;
+              rp.dir = cap.dir; rp.lastFlipX = !!cap.lastFlipX; rp.moving = !!cap.moving;
+              if (onlineMode && game.tick % 2 === 0) {
+                wsSend({
+                  type: "drag_player",
+                  targetId: rp.id,
+                  x: Math.round(cap.x),
+                  y: Math.round(cap.y),
+                  dir: cap.dir,
+                  lastFlipX: !!cap.lastFlipX,
+                  moving: !!cap.moving,
+                  lockMs: 1100,
+                  mode: "basic"
+                });
+              }
+            }
+          }
+
+          if (!kept) {
+            releaseRbcCapture();
+          } else if (game.tick % 8 === 0) {
+            game.effects.push({ type: "rbc_grab", x: cap.x, y: cap.y, r: 22, ang: 0, life: 12, maxLife: 12 });
+          }
+        } else if (pl.stunTimer === 0 && !isAnyModalOpen() && !isMatchInputFrozen()) {
           const { mx, my } = getMoveInputVector();
           const len = Math.hypot(mx, my);
           const spd = getPlayerMoveSpeed(pl) * getModeSpeedMult(pl);
@@ -3913,7 +4783,8 @@
       if (simMonsters && game.tick % 120 === 0) maintainLocalMonsters();
 
       for (const rp of remotePlayers.values()) {
-        if (typeof rp.tx === "number" && typeof rp.ty === "number") {
+        const isControlledLocalTarget = isPlayerLocallyRbcControlled(rp.id);
+        if (!isControlledLocalTarget && typeof rp.tx === "number" && typeof rp.ty === "number") {
           if (isRelayNet) {
             rp.snapAge = (rp.snapAge || 0) + 1;
             if (rp.moving && rp.snapAge < 22 && ((rp.tvx || 0) !== 0 || (rp.tvy || 0) !== 0)) {
@@ -3948,17 +4819,25 @@
 
         let stepDx = m.vx || 0;
         let stepDy = m.vy || 0;
+        const isCapMon = isMonsterLocallyRbcControlled(m.id);
 
-        if (!simMonsters && typeof m.tx === "number" && typeof m.ty === "number") {
+        if (isCapMon) {
+          m.tx = m.x;
+          m.ty = m.y;
+          m.vx = 0;
+          m.vy = 0;
+          stepDx = 0;
+          stepDy = 0;
+        } else if (!simMonsters && typeof m.tx === "number" && typeof m.ty === "number") {
           const prevX = m.x, prevY = m.y;
-          const mAlpha = isRelayNet ? 0.16 : 0.32;
+          const mAlpha = m.rbcControlled ? 0.48 : (isRelayNet ? 0.16 : 0.32);
           m.x += (m.tx - m.x) * mAlpha;
           m.y += (m.ty - m.y) * mAlpha;
           if (Math.abs(m.tx - m.x) < 0.25) m.x = m.tx;
           if (Math.abs(m.ty - m.y) < 0.25) m.y = m.ty;
           stepDx = m.x - prevX;
           stepDy = m.y - prevY;
-        } else if (simMonsters) {
+        } else if (simMonsters && !m.rbcControlled) {
           if (m.stun > 0) m.stun--;
           if (m.slow > 0) m.slow--;
           if (Math.abs(m.vx) > 0.05 || Math.abs(m.vy) > 0.05) moveWithSlide(m, m.vx, m.vy, isSolid, m.r * 0.65);
@@ -3982,8 +4861,8 @@
 
         if (Math.abs(stepDx) > 0.08) m.lastFlipX = stepDx < 0;
         const mSpdStep = m.kind === "slime" ? 0.16 : m.kind === "wolf" ? 0.26 : m.kind === "golem" ? 0.15 : 0.17;
-        m.animPhase = (typeof m.animPhase === "number" ? m.animPhase : (m.phase || 0)) + (m.stun > 0 ? 0 : mSpdStep);
-        if ((m.kind === "golem" || m.kind === "boss" || m.kind === "wolf") && !m.stun && Math.hypot(stepDx, stepDy) > 0.35 && game.tick % 16 === 0) {
+        m.animPhase = (typeof m.animPhase === "number" ? m.animPhase : (m.phase || 0)) + ((m.stun > 0 || isCapMon || m.rbcControlled) ? 0 : mSpdStep);
+        if ((m.kind === "golem" || m.kind === "boss" || m.kind === "wolf") && !m.stun && !isCapMon && Math.hypot(stepDx, stepDy) > 0.35 && game.tick % 16 === 0) {
           VFX_ENGINE.spawnFootstepDust(game.particles, m.x, m.y, stepDx, stepDy, m.kind !== "wolf");
         }
 
@@ -4005,23 +4884,23 @@
           if (m.slamCd > 0) m.slamCd--;
           if (m.slamCd <= 0 && dist <= 230) {
             m.slamCd = 330;
-            game.effects.push({ type: "bossSlam", x: m.x, y: m.y, r: 135, life: 36, maxLife: 36, dmg: 95 });
+            game.effects.push({ type: "bossSlam", x: m.x, y: m.y, r: 135, life: 36, maxLife: 36, dmg: 150 });
             if (isRelayNet) {
-              wsSend({ type: "boss_slam", x: Math.round(m.x), y: Math.round(m.y), r: 135, dmg: 95 });
+              wsSend({ type: "boss_slam", x: Math.round(m.x), y: Math.round(m.y), r: 135, dmg: 150 });
             }
           }
         }
 
         const friendlyMob = matchState.phase !== "open_world" && pl.team && m.team && pl.team === m.team;
-        if (m.kind !== "mana_stone" && !friendlyMob && !isPvpProtected(pl) && m.stun === 0 && dist <= m.r + 18 && m.atkCd === 0) {
+        if (m.kind !== "mana_stone" && !friendlyMob && !isPvpProtected(pl) && !m.rbcControlled && !isCapMon && m.stun === 0 && dist <= m.r + 18 && m.atkCd === 0) {
           m.atkCd = MOVEMENT_CONFIG.getMonsterAtkCd(m.kind);
           m.atkAnimMax = 18;
           m.atkAnimTimer = 18;
           m.atkAng = Math.atan2(pl.y - m.y, pl.x - m.x);
           m.lastFlipX = Math.cos(m.atkAng) < 0;
           if (isPlayerInvuln(pl)) {
-            addFloatText(pl.x, pl.y - 40, "회피!", "#FACC15");
-            VFX_ENGINE.spawnHitSparks(game.particles, pl.x, pl.y, "#FACC15", 8, 4.5);
+            addFloatText(pl.x, pl.y - 40, pl.rbcCarryTimer > 0 ? "🔴 적혈구 무적!" : "회피!", pl.rbcCarryTimer > 0 ? "#FDA4AF" : "#FACC15");
+            VFX_ENGINE.spawnHitSparks(game.particles, pl.x, pl.y, pl.rbcCarryTimer > 0 ? "#FDA4AF" : "#FACC15", 8, 4.5);
             if (ch.ult.charge.dodgeRefund) refundUlt(ch.ult.charge.dodgeRefund, false);
           } else {
             pl.hp -= m.dmg;
@@ -4041,7 +4920,7 @@
               matchRespawnEndsAt = performance.now() + (matchState.phase === "active" ? 4000 : 0);
               updateRespawnModalUI();
               document.getElementById("respawn-modal").classList.remove("hidden");
-              if (netTransport === "ws") wsSend({ type: "player_died", cause: "monster" });
+              if (netTransport === "ws") wsSend({ type: "player_died", cause: "monster", lifeSeq: pl.lifeSeq || 1 });
             }
           }
         }
@@ -4086,8 +4965,8 @@
           damageBuildingsInCircle(e.x, e.y, e.r, 240, 14);
           if (!isPvpProtected(pl) && bd <= e.r) {
             if (isPlayerInvuln(pl)) {
-              addFloatText(pl.x, pl.y - 40, "대쉬 회피!", "#22D3EE");
-              VFX_ENGINE.spawnHitSparks(game.particles, pl.x, pl.y, "#FACC15", 10, 5.2);
+              addFloatText(pl.x, pl.y - 40, pl.rbcCarryTimer > 0 ? "🔴 적혈구 무적!" : "대쉬 회피!", pl.rbcCarryTimer > 0 ? "#FDA4AF" : "#22D3EE");
+              VFX_ENGINE.spawnHitSparks(game.particles, pl.x, pl.y, pl.rbcCarryTimer > 0 ? "#FDA4AF" : "#FACC15", 10, 5.2);
               if (ch.ult.charge.dodgeRefund) refundUlt(ch.ult.charge.dodgeRefund, false);
             } else {
               pl.hp -= e.dmg;
@@ -4106,13 +4985,24 @@
                 matchRespawnEndsAt = performance.now() + (matchState.phase === "active" ? 4000 : 0);
                 updateRespawnModalUI();
                 document.getElementById("respawn-modal").classList.remove("hidden");
-                if (netTransport === "ws") wsSend({ type: "player_died", cause: "boss_slam" });
+                if (netTransport === "ws") wsSend({ type: "player_died", cause: "boss_slam", lifeSeq: pl.lifeSeq || 1 });
               }
             }
           }
         }
 
-        if (e.life <= 0) { game.effects.splice(i, 1); continue; }
+        if (e.life <= 0) {
+          if (e.type === "circulatory_system" && !e.visualOnly && Array.isArray(e.cells)) {
+            for (const c of e.cells) {
+              if (c && c.kind === "rbc" && c.carryId) {
+                if (typeof releaseAllCirculatoryCarries === "function") releaseAllCirculatoryCarries(true);
+                break;
+              }
+            }
+          }
+          game.effects.splice(i, 1);
+          continue;
+        }
 
         if (e.type === "spikeZone") {
           if (e.visualOnly) continue;
@@ -4319,6 +5209,324 @@
             e.life = 0;
             game.effects.splice(i, 1);
           }
+        } else if (e.type === "circulatory_system") {
+          if (!e.visualOnly && pl.dead) {
+            if (typeof releaseAllCirculatoryCarries === "function") releaseAllCirculatoryCarries(true);
+            continue;
+          }
+          if (!e.visualOnly && e.owner === "self") {
+            e.cx = pl.x; e.cy = pl.y;
+          } else if (e.ownerId) {
+            const ownerRp = remotePlayers.get(e.ownerId);
+            if (ownerRp && !ownerRp.dead) { e.cx = ownerRp.x; e.cy = ownerRp.y; }
+          }
+          const cx = e.cx != null ? e.cx : e.x;
+          const cy = e.cy != null ? e.cy : e.y;
+          const rx = e.rx || 175;
+          const ry = e.ry || 135;
+          const usedCarryIds = new Set();
+          if (Array.isArray(e.cells)) {
+            for (const c of e.cells) {
+              if (c.carryId) usedCarryIds.add(`${c.carryKind}:${c.carryId}`);
+            }
+            for (const c of e.cells) {
+              c.phase = (c.phase + (c.speed || 0.0085)) % 1;
+              if (c.hitCd > 0) c.hitCd--;
+              const pt = VFX_ENGINE.sampleCirculatoryPath(cx, cy, c.loop, c.phase, rx, ry);
+              if (e.visualOnly || pl.dead) continue;
+
+              if (c.kind === "rbc") {
+                const releaseCellCarry = (sendNet) => {
+                  if (!c.carryId) return;
+                  if (c.carryKind === "monster") {
+                    const rm = game.monsters.find(mm => mm.id === c.carryId);
+                    const relX = Math.round(rm ? rm.x : pt.x);
+                    const relY = Math.round(rm ? rm.y : pt.y);
+                    if (rm) { rm.tx = relX; rm.ty = relY; rm.vx = 0; rm.vy = 0; }
+                    localRbcMonGrace.set(c.carryId, Date.now() + 950);
+                    if (sendNet && onlineMode) wsSend({ type: "drag_release", mid: c.carryId, x: relX, y: relY });
+                  } else if (c.carryKind === "player") {
+                    const rrp = remotePlayers.get(c.carryId);
+                    const relX = Math.round(rrp ? rrp.x : pt.x);
+                    const relY = Math.round(rrp ? rrp.y : pt.y);
+                    if (rrp) { rrp.tx = relX; rrp.ty = relY; rrp.moving = false; }
+                    localRbcPlayerGrace.set(c.carryId, Date.now() + 950);
+                    if (sendNet && onlineMode) wsSend({ type: "drag_release", targetId: c.carryId, x: relX, y: relY });
+                  }
+                  usedCarryIds.delete(`${c.carryKind}:${c.carryId}`);
+                  c.carryId = null; c.carryKind = null;
+                };
+                if (c.carryId && e.life > 3) {
+                  let activeCarry = false;
+                  if (c.carryKind === "monster") {
+                    const m = game.monsters.find(mm => mm.id === c.carryId);
+                    if (m && canDamageMonster(m) && !m.stationary) {
+                      activeCarry = true;
+                      let mdx = (pt.x - m.x) * 0.48;
+                      let mdy = (pt.y - m.y) * 0.48;
+                      const mdLen = Math.hypot(mdx, mdy);
+                      if (mdLen > 22) { mdx = (mdx / mdLen) * 22; mdy = (mdy / mdLen) * 22; }
+                      moveWithSlide(m, mdx, mdy, isSolid, Math.min(14, (m.r || 14) * 0.65));
+                      if (matchState.phase !== "open_world" && matchState.arena && window.GAME_MODES) {
+                        const cl = GAME_MODES.clampToArena(matchState.arena, m.x, m.y, m.r || 18);
+                        if (cl.clamped) { m.x = cl.x; m.y = cl.y; }
+                      }
+                      m.tx = m.x; m.ty = m.y; m.vx = 0; m.vy = 0;
+                      m.stun = Math.max(m.stun || 0, 14);
+                      if (onlineMode && game.tick % 2 === 0) {
+                        wsSend({ type: "drag_monster", mid: m.id, x: Math.round(m.x), y: Math.round(m.y), lockMs: 1100 });
+                      }
+                    }
+                  } else if (c.carryKind === "player") {
+                    const rp = remotePlayers.get(c.carryId);
+                    if (rp && canDamageRemotePlayer(rp)) {
+                      activeCarry = true;
+                      const prevRx = rp.x, prevRy = rp.y;
+                      let pdx = (pt.x - rp.x) * 0.48;
+                      let pdy = (pt.y - rp.y) * 0.48;
+                      const pdLen = Math.hypot(pdx, pdy);
+                      if (pdLen > 22) { pdx = (pdx / pdLen) * 22; pdy = (pdy / pdLen) * 22; }
+                      moveWithSlide(rp, pdx, pdy, isSolid, 10);
+                      if (matchState.phase !== "open_world" && matchState.arena && window.GAME_MODES) {
+                        const cl = GAME_MODES.clampToArena(matchState.arena, rp.x, rp.y, 12);
+                        if (cl.clamped) { rp.x = cl.x; rp.y = cl.y; }
+                      }
+                      if (matchState.useOpenWorldSafeZone && WIRYE_MAP.isSafeZone(rp.x, rp.y)) {
+                        rp.x = prevRx; rp.y = prevRy;
+                      }
+                      rp.tx = rp.x; rp.ty = rp.y; rp.moving = true;
+                      if (Math.abs(pt.tx) > 0.12) rp.lastFlipX = pt.tx < 0;
+                      rp.dir = Math.abs(pt.tx) > Math.abs(pt.ty) ? (pt.tx >= 0 ? "right" : "left") : (pt.ty >= 0 ? "down" : "up");
+                      if (onlineMode && game.tick % 2 === 0) {
+                        wsSend({
+                          type: "drag_player",
+                          targetId: rp.id,
+                          x: Math.round(rp.x),
+                          y: Math.round(rp.y),
+                          dir: rp.dir,
+                          lastFlipX: !!rp.lastFlipX,
+                          moving: true,
+                          lockMs: 1100,
+                          mode: "ult"
+                        });
+                      }
+                    }
+                  }
+                  if (!activeCarry) releaseCellCarry(true);
+                } else if (!c.carryId && e.life > 8) {
+                  let picked = null, pickedKind = null, pickedD = Infinity;
+                  for (const m of game.monsters) {
+                    if (!canDamageMonster(m) || m.stationary || m.kind === "boss") continue;
+                    if (usedCarryIds.has(`monster:${m.id}`)) continue;
+                    const d = Math.hypot(m.x - pt.x, m.y - pt.y);
+                    if (d <= (m.r || 14) + 38 && d < pickedD) { pickedD = d; picked = m; pickedKind = "monster"; }
+                  }
+                  if (!picked) {
+                    for (const rp of remotePlayers.values()) {
+                      if (!canDamageRemotePlayer(rp)) continue;
+                      if (usedCarryIds.has(`player:${rp.id}`)) continue;
+                      const inLoopZone = Math.hypot(rp.x - cx, rp.y - cy) <= rx * 1.1;
+                      const grabR = inLoopZone ? 68 : 56;
+                      const d = Math.hypot(rp.x - pt.x, rp.y - pt.y);
+                      if (d <= grabR && d < pickedD) { pickedD = d; picked = rp; pickedKind = "player"; }
+                    }
+                  }
+                  if (picked) {
+                    c.carryId = picked.id;
+                    c.carryKind = pickedKind;
+                    if (pickedKind === "monster") {
+                      picked.tx = picked.x; picked.ty = picked.y;
+                      picked.vx = 0; picked.vy = 0;
+                      picked.stun = Math.max(picked.stun || 0, 14);
+                      if (onlineMode) {
+                        wsSend({ type: "drag_monster", mid: picked.id, x: Math.round(picked.x), y: Math.round(picked.y), lockMs: 1100 });
+                      }
+                    } else {
+                      picked.tx = picked.x; picked.ty = picked.y;
+                      picked.moving = true;
+                      if (Math.abs(pt.tx) > 0.12) picked.lastFlipX = pt.tx < 0;
+                      picked.dir = Math.abs(pt.tx) > Math.abs(pt.ty) ? (pt.tx >= 0 ? "right" : "left") : (pt.ty >= 0 ? "down" : "up");
+                      if (onlineMode) {
+                        wsSend({
+                          type: "drag_player",
+                          targetId: picked.id,
+                          x: Math.round(picked.x),
+                          y: Math.round(picked.y),
+                          dir: picked.dir,
+                          lastFlipX: !!picked.lastFlipX,
+                          moving: true,
+                          lockMs: 1100,
+                          mode: "ult"
+                        });
+                      }
+                    }
+                    usedCarryIds.add(`${pickedKind}:${picked.id}`);
+                    game.effects.push({ type: "rbc_grab", x: picked.x, y: picked.y, r: 26, ang: Math.atan2(pt.ty, pt.tx), life: 14, maxLife: 14 });
+                    VFX_ENGINE.spawnHitSparks(game.particles, picked.x, picked.y, "#F43F5E", 10, 4.6);
+                  }
+                } else if (e.life <= 3) {
+                  releaseCellCarry(true);
+                }
+              } else if (c.kind === "wbc" && c.hitCd <= 0) {
+                let struck = false;
+                for (const m of game.monsters) {
+                  if (!canDamageMonster(m)) continue;
+                  if (Math.hypot(m.x - pt.x, m.y - pt.y) <= (m.r || 14) + 22) {
+                    damageMonster(m, 44);
+                    struck = true; break;
+                  }
+                }
+                if (!struck) {
+                  for (const rp of remotePlayers.values()) {
+                    if (!canDamageRemotePlayer(rp)) continue;
+                    if (Math.hypot(rp.x - pt.x, rp.y - pt.y) <= 26) {
+                      damageRemotePlayer(rp, 44, { via: "homing" });
+                      struck = true; break;
+                    }
+                  }
+                }
+                if (struck) {
+                  c.hitCd = 24;
+                  VFX_ENGINE.spawnHitSparks(game.particles, pt.x, pt.y, "#38BDF8", 6, 4.2);
+                }
+              } else if (c.kind === "platelet" && c.hitCd <= 0) {
+                if (pl.hp < pl.maxHp && Math.hypot(pl.x - pt.x, pl.y - pt.y) <= 44) {
+                  const healAmt = Math.max(12, Math.round(pl.maxHp * 0.08));
+                  const nextHp = Math.min(pl.maxHp, pl.hp + healAmt);
+                  const gained = Math.max(0, Math.round(nextHp - pl.hp));
+                  pl.hp = nextHp;
+                  if (gained > 0) {
+                    addFloatText(pl.x, pl.y - 36, `+${gained} 혈소판`, "#FDE047");
+                    VFX_ENGINE.spawnHealParticles(game.particles, pl.x, pl.y, 28, 6);
+                  }
+                  c.hitCd = 65;
+                }
+              }
+            }
+          }
+        } else if (e.type === "wbc_orb") {
+          e.x += e.vx;
+          e.y += e.vy;
+          if (game.tick % 4 === 0) VFX_ENGINE.spawnHitSparks(game.particles, e.x, e.y, "#BAE6FD", 1, 1.5);
+
+          let popWbc = false;
+          if (window.WIRYE_MAP && WIRYE_MAP.queryBuildingsInCircle) {
+            const bHits = WIRYE_MAP.queryBuildingsInCircle(e.x, e.y, 8);
+            if (bHits.length > 0) {
+              popWbc = true;
+              if (!e.visualOnly) damageBuildingHit(bHits[0], Math.round((e.dmg || 65) * 0.7), e.x, e.y, e.vx * 0.5, e.vy * 0.5);
+            }
+          }
+          if (!popWbc && WIRYE_MAP.isSolid(e.x, e.y, 5)) popWbc = true;
+          if (popWbc) {
+            VFX_ENGINE.spawnHitSparks(game.particles, e.x, e.y, "#38BDF8", 7, 4.0);
+            e.life = 0; game.effects.splice(i, 1); continue;
+          }
+
+          const shooterTeam = e.visualOnly ? (e.fromTeam || null) : (pl ? pl.team : null);
+          const ownerId = e.ownerId || (e.visualOnly ? null : (myServerId || "local_self"));
+          let steer = null, steerD = 380;
+          let hitT = null, hitKind = "monster", hitD = Infinity;
+          for (const m of game.monsters) {
+            if (matchState.phase !== "open_world" && shooterTeam && m.team && shooterTeam === m.team) continue;
+            if (isMatchInputFrozen()) continue;
+            const d = Math.hypot(m.x - e.x, m.y - e.y);
+            if (d < m.r + 12 && d < hitD) { hitD = d; hitT = m; hitKind = "monster"; }
+            if (d < steerD) { steerD = d; steer = m; }
+          }
+          for (const rp of remotePlayers.values()) {
+            if (!rp || rp.dead || rp.shield || isMatchInputFrozen()) continue;
+            if (ownerId && rp.id === ownerId) continue;
+            if (matchState.useOpenWorldSafeZone && WIRYE_MAP.isSafeZone(rp.x, rp.y)) continue;
+            if (matchState.phase !== "open_world" && shooterTeam && rp.team && shooterTeam === rp.team) continue;
+            const d = Math.hypot(rp.x - e.x, rp.y - e.y);
+            if (d < 22 && d < hitD) { hitD = d; hitT = rp; hitKind = "player"; }
+            if (d < steerD) { steerD = d; steer = rp; }
+          }
+          for (const c of game.effects) {
+            if (c.type !== "clone" || c.life <= 0) continue;
+            if (ownerId && c.ownerId && c.ownerId === ownerId) continue;
+            if (!e.visualOnly && c.owner === "self") continue;
+            const d = Math.hypot(c.x - e.x, c.y - e.y);
+            if (d < 22 && d < hitD) { hitD = d; hitT = c; hitKind = "clone"; }
+            if (d < steerD) { steerD = d; steer = c; }
+          }
+          if (steer) {
+            const sdx = steer.x - e.x, sdy = steer.y - e.y, sd = Math.hypot(sdx, sdy) || 1;
+            e.vx += (sdx / sd) * 0.45;
+            e.vy += (sdy / sd) * 0.45;
+            const sp = Math.hypot(e.vx, e.vy) || 1;
+            const maxSp = 5.9;
+            if (sp > maxSp) { e.vx = (e.vx / sp) * maxSp; e.vy = (e.vy / sp) * maxSp; }
+          }
+          if (hitT) {
+            VFX_ENGINE.spawnHitSparks(game.particles, e.x, e.y, "#38BDF8", 9, 4.8);
+            if (!e.visualOnly) {
+              if (hitKind === "clone") damageRemoteClone(hitT, e.dmg || 76);
+              else if (hitKind === "player") damageRemotePlayer(hitT, e.dmg || 76, { stun: e.stun || 8, via: "homing" });
+              else damageMonster(hitT, e.dmg || 76, { stun: e.stun || 8 });
+            }
+            e.life = 0; game.effects.splice(i, 1); continue;
+          }
+        } else if (e.type === "ki_wave") {
+          const sp = e.speed || 12;
+          e.x += e.dx * sp;
+          e.y += e.dy * sp;
+          if (game.tick % 2 === 0) VFX_ENGINE.spawnHitSparks(game.particles, e.x, e.y, "#7DD3FC", 2, 3.0);
+          if (!e.hitIds) e.hitIds = new Set();
+
+          let hitSolidWall = false;
+          if (window.WIRYE_MAP && WIRYE_MAP.queryBuildingsInCircle) {
+            const bHits = WIRYE_MAP.queryBuildingsInCircle(e.x, e.y, (e.r || 36) * 0.72);
+            for (const b of bHits) {
+              if (b.indestructible) hitSolidWall = true;
+              if (!e.visualOnly) {
+                const bk = `b_${b.id}`;
+                if (!e.hitIds.has(bk)) {
+                  e.hitIds.add(bk);
+                  damageBuildingHit(b, Math.round((e.dmg || 260) * 0.9), e.x, e.y, e.dx * 12, e.dy * 12);
+                }
+              }
+            }
+          }
+          if (!hitSolidWall && WIRYE_MAP.isSolid(e.x, e.y, 10)) {
+            const hasDestruct = window.WIRYE_MAP && WIRYE_MAP.queryBuildingsInCircle &&
+              WIRYE_MAP.queryBuildingsInCircle(e.x, e.y, 16).some(b => !b.indestructible);
+            if (!hasDestruct) hitSolidWall = true;
+          }
+          if (hitSolidWall) {
+            VFX_ENGINE.spawnRingBurst(game.particles, e.x, e.y, 58, "#38BDF8", 16, "streak");
+            e.life = 0; game.effects.splice(i, 1); continue;
+          }
+
+          if (!e.visualOnly) {
+            const hitR = e.r || 40;
+            for (const m of [...game.monsters]) {
+              if (!canDamageMonster(m)) continue;
+              const mk = `m_${m.id}`;
+              if (!e.hitIds.has(mk) && Math.hypot(m.x - e.x, m.y - e.y) <= hitR + m.r) {
+                e.hitIds.add(mk);
+                damageMonster(m, e.dmg || 260, { kx: e.dx * 12, ky: e.dy * 12 });
+              }
+            }
+            for (const rp of remotePlayers.values()) {
+              if (!canDamageRemotePlayer(rp)) continue;
+              const pk = `p_${rp.id}`;
+              if (!e.hitIds.has(pk) && Math.hypot(rp.x - e.x, rp.y - e.y) <= hitR + 18) {
+                e.hitIds.add(pk);
+                damageRemotePlayer(rp, e.dmg || 260, { kx: e.dx * 12, ky: e.dy * 12, via: "ki_wave" });
+              }
+            }
+            for (const c of game.effects) {
+              if (c.type === "clone" && c.owner === "remote" && !c.isAlly && c.life > 0) {
+                const ck = `c_${c.seed || Math.round(c.x)}`;
+                if (!e.hitIds.has(ck) && Math.hypot(c.x - e.x, c.y - e.y) <= hitR + 16) {
+                  e.hitIds.add(ck);
+                  damageRemoteClone(c, e.dmg || 260);
+                }
+              }
+            }
+          }
         }
       }
 
@@ -4331,12 +5539,7 @@
       }
 
       if (netTransport === "ws" && game.tick % 3 === 0) {
-        wsSend({
-          type: "state", x: pl.x, y: pl.y, dir: pl.dir, moving: pl.moving, lastFlipX: pl.lastFlipX,
-          hp: pl.hp, maxHp: pl.maxHp, lvl: pl.lvl,
-          giraffe: pl.giraffeTimer > 0, berserk: pl.berserkTimer > 0,
-          dodge: pl.dodgeTimer > 0, dashing: pl.uDashTimer > 0, dead: pl.dead
-        });
+        sendPlayerStateNow();
       }
 
       // HUD DOM Updates (cached refs & dirty-checked)
@@ -4366,35 +5569,59 @@
       if (pl.berserkTimer > 0) setHudText("bB", hudEls.buffBerserk, `🔥 광폭화 ${(pl.berserkTimer / 60).toFixed(1)}s`);
       setHudHidden("bTHide", hudEls.buffTrail, !(pl.trailTimer > 0));
       if (pl.trailTimer > 0) setHudText("bT", hudEls.buffTrail, `✨ 분신 전개 ${(pl.trailTimer / 60).toFixed(1)}s`);
+      const rbcControlledOn = pl.rbcControlledTimer > 0 && !pl.dead;
+      const rbcControllingOn = !!(pl.rbcCapture && pl.rbcCarryTimer > 0) && !pl.dead;
+      setHudHidden("bRHide", hudEls.buffRbc, !(rbcControlledOn || rbcControllingOn));
+      if (rbcControlledOn) {
+        setHudText("bR", hudEls.buffRbc, pl.rbcControlledMode === "ult" ? "🔴 순환계 적혈구 포획됨! (조작 잠김)" : "🔴 적혈구 조종당함! (조작 잠김)");
+      } else if (rbcControllingOn) {
+        setHudText("bR", hudEls.buffRbc, `🔴 시점 조종 (${pl.rbcCapture.nick}) · 무적 ${(pl.rbcCarryTimer / 60).toFixed(1)}s`);
+      }
+      setHudHidden("rbcBannerHide", hudEls.rbcLockBanner, !rbcControlledOn);
+      if (rbcControlledOn) {
+        setHudText("rbcBannerTxt", hudEls.rbcLockBanner, pl.rbcControlledMode === "ult" ? "🔴 순환계 적혈구 포획됨! 조이스틱·조작 잠김" : "🔴 적혈구 조종당함! 조이스틱·조작 잠김");
+      }
+      setHudHidden("joyLockHide", hudEls.joyLock, !rbcControlledOn);
+      setHudHidden("dashLockHide", hudEls.dashLock, !rbcControlledOn);
+      setHudHidden("ultLockHide", hudEls.ultLock, !rbcControlledOn);
+      setHudHidden("atkLockHide", hudEls.atkLock, !rbcControlledOn);
+      setHudOpacity("joyBaseOp", hudEls.joyBase, rbcControlledOn ? "0.82" : "1");
+      setHudOpacity("dashPadOp", hudEls.dashPad, rbcControlledOn ? "0.55" : "1");
+      setHudOpacity("ultPadOp", hudEls.ultPad, rbcControlledOn ? "0.55" : "1");
       setHudHidden("bSHide", hudEls.buffSlow, !(pl.slowTimer > 0));
       if (pl.slowTimer > 0) setHudText("bS", hudEls.buffSlow, `둔화 ${(pl.slowTimer / 60).toFixed(1)}s`);
 
-      setHudHidden("atkCdHide", hudEls.atkCd, !(pl.atkCd > 0));
-      if (pl.atkCd > 0) setHudText("atkCd", hudEls.atkCd, (pl.atkCd / 60).toFixed(2));
+      const basicDisabled = !!(ch.basic && ch.basic.disabled);
+      setHudHidden("atkCdHide", hudEls.atkCd, rbcControlledOn || basicDisabled || !(pl.atkCd > 0));
+      if (!rbcControlledOn && !basicDisabled && pl.atkCd > 0) setHudText("atkCd", hudEls.atkCd, (pl.atkCd / 60).toFixed(2));
+      setHudOpacity("atkPadOp", hudEls.atkPad, rbcControlledOn ? "0.55" : (basicDisabled ? "0.42" : "1"));
       const ultMax = Math.max(1, pl.ultMaxCd || ULT_KILLS_REQUIRED);
       const ultDone = Math.max(0, Math.min(ultMax, ultMax - Math.ceil(pl.ultCd)));
-      setHudHidden("ultCdHide", hudEls.ultCd, !(pl.ultCd > 0));
-      if (pl.ultCd > 0) setHudText("ultCd", hudEls.ultCd, `${ultDone}/${ultMax}`);
-      setHudHidden("dashCdHide", hudEls.dashCd, !(pl.uDashCd > 0));
-      if (pl.uDashCd > 0) setHudText("dashCd", hudEls.dashCd, (pl.uDashCd / 60).toFixed(1));
+      setHudHidden("ultCdHide", hudEls.ultCd, rbcControlledOn || !(pl.ultCd > 0));
+      if (!rbcControlledOn && pl.ultCd > 0) setHudText("ultCd", hudEls.ultCd, `${ultDone}/${ultMax}`);
+      setHudHidden("dashCdHide", hudEls.dashCd, rbcControlledOn || !(pl.uDashCd > 0));
+      if (!rbcControlledOn && pl.uDashCd > 0) setHudText("dashCd", hudEls.dashCd, (pl.uDashCd / 60).toFixed(1));
 
       const atkMax = Math.max(1, getBasicCdFrames(pl));
-      const atkPct = pl.atkCd <= 0 ? 100 : Math.max(0, Math.round((1 - pl.atkCd / atkMax) * 100));
-      setHudText("pcAtkName", hudEls.pcAtkName, ch.basic.name);
+      const atkPct = basicDisabled ? 0 : (pl.atkCd <= 0 ? 100 : Math.max(0, Math.round((1 - pl.atkCd / atkMax) * 100)));
+      setHudText("pcAtkName", hudEls.pcAtkName, basicDisabled ? "평타 없음" : ch.basic.name);
       setHudWidth("pcAtkFill", hudEls.pcAtkFill, `${atkPct}%`);
-      setHudText("pcAtkCd", hudEls.pcAtkCd, pl.atkCd <= 0 ? "준비" : `${(pl.atkCd / 60).toFixed(2)}s`);
+      setHudText("pcAtkCd", hudEls.pcAtkCd, rbcControlledOn ? "잠김" : (basicDisabled ? "없음" : (pl.atkCd <= 0 ? "준비" : `${(pl.atkCd / 60).toFixed(2)}s`)));
+      setHudOpacity("pcAtkOp", hudEls.pcAtkSlot, rbcControlledOn ? "0.50" : (basicDisabled ? "0.45" : "1"));
 
       const ultPct = pl.ultCd <= 0 ? 100 : Math.max(0, Math.min(99, Math.round((ultDone / ultMax) * 100)));
       setHudText("pcUltName", hudEls.pcUltName, ch.ult.name);
       setHudWidth("pcUltFill", hudEls.pcUltFill, `${ultPct}%`);
-      setHudText("pcUltCd", hudEls.pcUltCd, pl.ultCd <= 0 ? "READY" : `${ultDone}/${ultMax} 처치`);
-      setHudShadow("pcUltShadow", hudEls.pcUltSlot, pl.ultCd <= 0 ? "0 0 18px rgba(251,191,36,0.45)" : "none");
+      setHudText("pcUltCd", hudEls.pcUltCd, rbcControlledOn ? "잠김" : (pl.ultCd <= 0 ? "READY" : `${ultDone}/${ultMax} 처치`));
+      setHudOpacity("pcUltOp", hudEls.pcUltSlot, rbcControlledOn ? "0.50" : "1");
+      setHudShadow("pcUltShadow", hudEls.pcUltSlot, (!rbcControlledOn && pl.ultCd <= 0) ? "0 0 18px rgba(251,191,36,0.45)" : "none");
 
       const dashMax = Math.max(1, pl.uDashMaxCd || 30);
       const dashPct = pl.uDashCd <= 0 ? 100 : Math.max(0, Math.round((1 - pl.uDashCd / dashMax) * 100));
       setHudWidth("pcDashFill", hudEls.pcDashFill, `${dashPct}%`);
-      setHudText("pcDashCd", hudEls.pcDashCd, pl.uDashCd <= 0 ? "준비" : `${(pl.uDashCd / 60).toFixed(1)}s`);
-      setHudShadow("pcDashShadow", hudEls.pcDashSlot, pl.uDashCd <= 0 ? "0 0 14px rgba(34,211,238,0.35)" : "none");
+      setHudText("pcDashCd", hudEls.pcDashCd, rbcControlledOn ? "잠김" : (pl.uDashCd <= 0 ? "준비" : `${(pl.uDashCd / 60).toFixed(1)}s`));
+      setHudOpacity("pcDashOp", hudEls.pcDashSlot, rbcControlledOn ? "0.50" : "1");
+      setHudShadow("pcDashShadow", hudEls.pcDashSlot, (!rbcControlledOn && pl.uDashCd <= 0) ? "0 0 14px rgba(34,211,238,0.35)" : "none");
 
       if (activeVote) {
         const remVote = Math.max(0, activeVote.localExpiresAt - performance.now());
@@ -4430,7 +5657,11 @@
         } else if (matchState.modeId === "night_festival") {
           setHudText("mLeft", hudEls.matchLeft, `생존 ${sc.survivor || 0}`);
           setHudText("mRight", hudEls.matchRight, `가면 ${sc.hunter || 0}`);
-          setHudText("mSub", hudEls.matchSub, matchState.pulseActive ? "👁 가면 탐지 활성화!" : (pl.awakened ? "🌟 결사의 각성!" : "가면을 피해 생존하세요"));
+          setHudText("mSub", hudEls.matchSub, matchState.pulseActive
+            ? "👁 가면 탐지 활성화!"
+            : (pl.team === "hunter"
+                ? "🎭 고속 추격 활성 — 생존자를 감염시키세요!"
+                : (pl.awakened ? "🌟 결사의 각성! 레이더 은신 술래 주의" : "레이더에 안 보이는 빠른 술래를 피하세요")));
         }
         if (matchState.phase === "countdown") {
           const st = GM ? GM.getTeamStyle(pl.team) : null;
@@ -4445,8 +5676,8 @@
           setHudText("cdNum", hudEls.cdNum, String(Math.max(1, Math.ceil(remMs / 1000))));
         }
         if (matchState.phase === "active" && pl.dead) {
-          const rSec = Math.ceil(Math.max(100, matchRespawnEndsAt - performance.now()) / 1000);
-          setHudText("rAuto", hudEls.respawnAutoTxt, `${rSec}초 후 자동 부활...`);
+          const rSec = Math.max(0, Math.ceil((matchRespawnEndsAt - performance.now()) / 1000));
+          setHudText("rAuto", hudEls.respawnAutoTxt, rSec > 0 ? `${rSec}초 후 자동 부활...` : "부활 중...");
         }
         if (matchState.phase === "ended") {
           const eRem = Math.max(0, matchEndCloseAt - performance.now());
@@ -4557,18 +5788,18 @@
         drawDropItem(d, game.tick);
       }
 
-      // 3b. Auto-aim target lock indicator
+      // 3b. Subtle forward aim-assist corner hint
       const autoAimTarget = !pl.dead ? findAutoAimTarget(pl.char, false) : null;
       if (autoAimTarget) {
         const r = autoAimTarget.kind === "monster" ? Math.max(18, autoAimTarget.target.r + 6) : 24;
-        const pulse = 2 * Math.sin(game.tick * 0.22);
+        const pulse = 1.5 * Math.sin(game.tick * 0.2);
         const rx = Math.round(autoAimTarget.x);
         const ry = Math.round(autoAimTarget.y - 6);
         const br = r + pulse;
-        const arm = 6;
+        const arm = 5;
         ctx.save();
-        ctx.strokeStyle = "rgba(56, 189, 248, 0.85)";
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = "rgba(56, 189, 248, 0.42)";
+        ctx.lineWidth = 1.5;
         ctx.beginPath();
         ctx.moveTo(rx - br, ry - br + arm); ctx.lineTo(rx - br, ry - br); ctx.lineTo(rx - br + arm, ry - br);
         ctx.moveTo(rx + br - arm, ry - br); ctx.lineTo(rx + br, ry - br); ctx.lineTo(rx + br, ry - br + arm);
@@ -4629,10 +5860,69 @@
       }
 
       // 6. Y-Sorted Actors (Monsters, Remote Players, Local Player, Indistinguishable Clones)
+      const drawRbcCaptureDisc = (x, y, tick, ang = 0, radiusScale = 1) => {
+        ctx.save();
+        ctx.translate(x, y);
+        const pulse = 1 + 0.08 * Math.sin(tick * 0.25);
+        // Back glow behind captured target
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        const rg = ctx.createRadialGradient(0, 4, 4, 0, 4, 34 * radiusScale * pulse);
+        rg.addColorStop(0, "rgba(255, 228, 230, 0.25)");
+        rg.addColorStop(0.55, "rgba(244, 63, 94, 0.55)");
+        rg.addColorStop(1, "rgba(225, 29, 72, 0)");
+        ctx.fillStyle = rg;
+        ctx.beginPath();
+        ctx.arc(0, 4, 34 * radiusScale * pulse, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // Foot lock ellipse + biconcave crimson RBC shell embracing target
+        ctx.save();
+        ctx.translate(0, 8);
+        ctx.rotate(ang);
+        ctx.fillStyle = "rgba(225, 29, 72, 0.42)";
+        ctx.strokeStyle = "#FDA4AF";
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 27 * radiusScale * pulse, 16 * radiusScale * pulse, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "rgba(136, 19, 55, 0.55)";
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 12 * radiusScale, 6.5 * radiusScale, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // 2 orbiting crimson RBC corpuscles gripping the victim
+        for (let k = 0; k < 2; k++) {
+          const oa = tick * 0.14 + k * Math.PI;
+          const ox = Math.cos(oa) * 26 * radiusScale;
+          const oy = -8 + Math.sin(oa) * 16 * radiusScale;
+          ctx.save();
+          ctx.translate(ox, oy);
+          ctx.rotate(oa + Math.PI * 0.5);
+          ctx.fillStyle = "#E11D48";
+          ctx.strokeStyle = "#FFE4E6";
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 9.5, 7, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = "#881337";
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 4, 2.5, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+        ctx.restore();
+      };
+
       const actors = [];
 
       for (const m of game.monsters) {
         if (m.x < camX - 130 || m.x > camX + viewW + 130 || m.y < camY - 130 || m.y > camY + viewH + 130) continue;
+        if (isNightHunterHiddenFromLocal(m.x, m.y, m.team, m.modeTag)) continue;
         actors.push({
           sortY: m.y + m.r,
           draw() {
@@ -4645,6 +5935,10 @@
               ctx.fillRect(Math.round(m.x - bw / 2), Math.round(barY), Math.max(0, Math.round(bw * (m.hp / Math.max(1, m.maxHp)))), 7);
               drawNameplate(m.x, barY - 4, `💎 위례솔 마정석 (${Math.round(m.hp)}/${m.maxHp})`, "#38BDF8", true);
               return;
+            }
+            const isLocalCapMon = isMonsterLocallyRbcControlled(m.id);
+            if (m.rbcControlled || isLocalCapMon) {
+              drawRbcCaptureDisc(m.x, m.y, game.tick, 0, Math.max(0.95, (m.r || 16) / 18));
             }
             drawMonsterHiRes(ctx, m, game.tick);
             // Monster HP bar (tracks jumping slime/wolf and rearing boss smoothly)
@@ -4668,6 +5962,7 @@
       for (const rp of remotePlayers.values()) {
         if (rp.dead) continue;
         if (rp.x < camX - 100 || rp.x > camX + viewW + 100 || rp.y < camY - 100 || rp.y > camY + viewH + 100) continue;
+        if (isNightHunterHiddenFromLocal(rp.x, rp.y, rp.team, null)) continue;
         const ch = CHARACTERS.find(c => c.id === rp.charId) || CHARACTERS[0];
         const sc = rp.giraffe ? 1.5 : 1;
         const oyOff = rp.giraffe ? 43 : 38;
@@ -4678,6 +5973,13 @@
             const st = (matchState.phase !== "open_world" && rp.team && window.GAME_MODES) ? GAME_MODES.getTeamStyle(rp.team) : null;
             if (st && window.MODE_CLIENT) {
               MODE_CLIENT.drawTeamFootRing(ctx, rp.x, rp.y, sc, rp.team, { shield: rp.shield, blessed: rp.blessed, awakened: rp.awakened }, game.tick);
+            }
+            if (rp.rbcCarry) {
+              VFX_ENGINE.drawPlayerAuras(ctx, { x: rp.x, y: rp.y, rbcCarry: true }, game.tick);
+            }
+            const isLocalCap = isPlayerLocallyRbcControlled(rp.id);
+            if (rp.rbcControlled || isLocalCap) {
+              drawRbcCaptureDisc(rp.x, rp.y, game.tick, 0, sc);
             }
             ctx.save();
             if (rp.dodge || rp.dashing) ctx.globalAlpha = 0.58;
@@ -4702,6 +6004,9 @@
             ctx.fillRect(Math.round(rp.x - 24), Math.round(topY + 1), Math.max(0, Math.round(48 * (rp.hp / (rp.maxHp || 1000)))), 4);
             const rLabel = st ? `[${st.badge}] ${rp.nick}` : `${rp.nick} Lv.${rp.lvl || 1}`;
             drawNameplate(rp.x, topY - 3, rLabel, st ? st.color : "#86EFAC", false);
+            if (isLocalCap || rp.rbcControlled) {
+              drawNameplate(rp.x, topY - 21, isLocalCap ? "🔴 적혈구 포획 중" : "🔴 적혈구 조종당함", "#FDA4AF", false);
+            }
           }
         });
       }
@@ -4709,6 +6014,7 @@
       for (const e of game.effects) {
         if (e.type !== "clone" || e.life <= 0) continue;
         if (e.x < camX - 100 || e.x > camX + viewW + 100 || e.y < camY - 100 || e.y > camY + viewH + 100) continue;
+        if (isNightHunterHiddenFromLocal(e.x, e.y, e.fromTeam, null)) continue;
         const cCh = e.char || CHARACTERS.find(c => c.id === "seo_yeonwoo") || CHARACTERS[4];
         const step = e.moving ? [0, 1, 2, 1][Math.floor(game.tick / 7) % 4] : 1;
         actors.push({
@@ -4753,8 +6059,18 @@
               MODE_CLIENT.drawTeamFootRing(ctx, pl.x, pl.y, sc, pl.team, { shield: pl.shield, blessed: pl.blessed, awakened: pl.awakened }, game.tick);
             }
             VFX_ENGINE.drawPlayerAuras(ctx, pl, game.tick);
+            if (pl.rbcControlledTimer > 0) {
+              drawRbcCaptureDisc(pl.x, pl.y, game.tick, pl.rbcDragAngle || 0, sc);
+            } else if (pl.rbcCapture && pl.rbcCapture.kind === "monster" && pl.rbcCarryTimer > 0) {
+              const capMon = game.monsters.find(m => m.id === pl.rbcCapture.id);
+              if (capMon) {
+                drawNameplate(capMon.x, capMon.y - 54, "🔴 시점 조종 중", "#FDA4AF", false);
+              }
+            }
             ctx.save();
-            if (isPlayerInvuln(pl)) ctx.globalAlpha = 0.58;
+            if (pl.dodgeTimer > MOVEMENT_CONFIG.player.dashIframeMinTimer || pl.uDashTimer > MOVEMENT_CONFIG.player.universalDashIframeMinTimer) {
+              ctx.globalAlpha = 0.58;
+            }
             drawCharHiRes(ctx, pl.char, Math.round(pl.x - 24 * sc), Math.round(pl.y - oyOff * sc), sc, pl.dir || "down", step, game.tick, {
               giraffe: isGiraffe, berserk: pl.berserkTimer > 0,
               dashing: pl.uDashTimer > 0 || pl.dodgeTimer > 0,
@@ -4762,14 +6078,17 @@
               runPhase: pl.runPhase, turnSquash: pl.turnSquash, landSquash: pl.landSquash,
               atkAnim: pl.atkAnimTimer, atkMaxAnim: pl.atkAnimMax, atkAng: pl.atkAng,
               atkIsUlt: pl.atkIsUlt, atkCombo: pl.atkCombo, atkCharId: pl.atkCharId,
+              bombCoreGlow: pl.bombCoreGlow || 0,
               stunTimer: pl.stunTimer, hitFlash: pl.hitFlash
             });
             ctx.restore();
             if (matchState.phase !== "open_world" && pl.relicId && window.MODE_CLIENT) {
               MODE_CLIENT.drawCarriedRelicBadge(ctx, pl.x, pl.y, pl.relicId, game.tick);
             }
-            const selfLabel = st ? `[${st.badge}] ${pl.nick}` : pl.nick;
-            drawNameplate(pl.x, pl.y - (isGiraffe ? 90 : 48), selfLabel, st ? st.color : "#FFFFFF", false);
+            const selfLabel = pl.rbcControlledTimer > 0
+              ? (pl.rbcControlledMode === "ult" ? `🔴 순환계 적혈구 포획 (잠김)` : `🔴 적혈구 조종당함 (잠김)`)
+              : (st ? `[${st.badge}] ${pl.nick}` : pl.nick);
+            drawNameplate(pl.x, pl.y - (isGiraffe ? 90 : 48), selfLabel, pl.rbcControlledTimer > 0 ? "#FDA4AF" : (st ? st.color : "#FFFFFF"), false);
           }
         });
       }
@@ -4985,7 +6304,9 @@
       const cur = CHARACTERS.find(c => c.id === selectedCharId);
       document.getElementById("sel-name").textContent = `${cur.name} (${cur.gender}/${cur.appearance})`;
       document.getElementById("sel-role").textContent = cur.role;
-      document.getElementById("sel-basic").textContent = `기본(${cur.basic.cd.toFixed(2)}초): ${cur.basic.name} — ${cur.basic.desc}`;
+      document.getElementById("sel-basic").textContent = cur.basic.disabled
+        ? `기본(없음): ${cur.basic.name} — ${cur.basic.desc}`
+        : `기본(${cur.basic.cd.toFixed(2)}초): ${cur.basic.name} — ${cur.basic.desc}`;
       document.getElementById("sel-ult").textContent = `궁극기(3처치 충전): ${cur.ult.name} — ${cur.ult.desc}`;
     }
 
@@ -5006,7 +6327,7 @@
     function getSelectedSpawnPoint() {
       if (selectedSpawn === "plaza") {
         const px = WIRYE_MAP.BOSS_X;
-        const py = WIRYE_MAP.BOSS_Y + 420;
+        const py = WIRYE_MAP.BOSS_Y + 290;
         return { x: px, y: py, label: "위례 중앙광장", icon: "⛲" };
       }
       return { x: WIRYE_MAP.SPAWN_X, y: WIRYE_MAP.SPAWN_Y, label: "위례솔중학교", icon: "🏫" };
@@ -5033,6 +6354,7 @@
       if (matchState.phase !== "open_world") return;
       if (!rp || !gameRunning || game.player.dead) return;
       const pl = game.player;
+      if (pl.rbcControlledTimer > 0 || (pl.rbcCapture && pl.rbcCarryTimer > 0)) return;
       const rx = Number.isFinite(rp.tx) ? rp.tx : (Number(rp.x) || WIRYE_MAP.SPAWN_X);
       const ry = Number.isFinite(rp.ty) ? rp.ty : (Number(rp.y) || WIRYE_MAP.SPAWN_Y);
       const offsets = [[36, 0], [-36, 0], [0, 36], [0, -36], [28, 28], [-28, -28], [0, 0]];
@@ -5136,6 +6458,12 @@
       pl.atkCd = 0; pl.ultCd = 0; pl.ultMaxCd = getUltMaxCdFrames(pl);
       pl.stunTimer = 0; pl.slowTimer = 0;
       pl.giraffeTimer = 0; pl.berserkTimer = 0; pl.trailTimer = 0; pl.trailAcc = 0;
+      pl.rbcCarryTimer = 0; pl.rbcCapture = null; pl.rbcControlledTimer = 0; pl.rbcControllerNick = ""; pl.rbcControlledMode = ""; pl.rbcControllerId = null; pl.rbcDragAngle = 0; pl.rbcAckSeq = 0; pl.lifeSeq = 1; pl._nextHyenaCell = null; pl.bombCoreGlow = 0; pl.selfDestructRespawnReset = false;
+      localRbcMonGrace.clear();
+      localRbcPlayerGrace.clear();
+      if (typeof releaseAllCirculatoryCarries === "function") releaseAllCirculatoryCarries(false);
+      cancelTouchControlsForLock();
+      game.aim.active = false;
       pl.trailLastX = pl.x; pl.trailLastY = pl.y;
       pl.dodgeTimer = 0;
       pl.uDashTimer = 0; pl.uDashCd = 0;
@@ -5183,6 +6511,7 @@
       updateModeButtonUI();
       renderVoteBanner();
       updateRespawnModalUI();
+      startLoop();
       if (netTransport === "apps_script") scheduleRelaySync(20);
     }
 
@@ -5190,14 +6519,29 @@
     document.getElementById("btn-switch").onclick = () => {
       closeTpMenu();
       closeModeModal();
+      if (typeof releaseRbcCapture === "function") releaseRbcCapture();
+      if (typeof releaseAllCirculatoryCarries === "function") releaseAllCirculatoryCarries(true);
+      cancelTouchControlsForLock();
       gameRunning = false;
       game.codes = {};
       game.mouse.leftDown = false;
+      game.aim.active = false;
+      if (game && game.player) {
+        game.player.rbcControlledTimer = 0;
+        game.player.rbcControllerNick = "";
+        game.player.rbcControlledMode = "";
+        game.player.rbcControllerId = null;
+        game.player.rbcDragAngle = 0;
+        game.player._nextHyenaCell = null;
+      }
+      localRbcMonGrace.clear();
+      localRbcPlayerGrace.clear();
       if (onlineMode) wsSend({ type: "leave" });
       resetMatchClientState(true);
       document.getElementById("game-screen").classList.add("hidden");
       document.getElementById("select-screen").classList.remove("hidden");
       renderSelectScreen();
+      startLoop();
     };
     document.getElementById("btn-respawn").onclick = () => {
       if (matchState.phase === "active") return;
@@ -5208,6 +6552,11 @@
       pl.physVx = 0; pl.physVy = 0;
       pl.hp = pl.maxHp; pl.lagHpPct = 100;
       pl.stunTimer = 0; pl.slowTimer = 0;
+      pl.rbcCarryTimer = 0; pl.rbcCapture = null; pl.rbcControlledTimer = 0; pl.rbcControllerNick = ""; pl.rbcControlledMode = ""; pl.rbcControllerId = null; pl.rbcDragAngle = 0; pl.bombCoreGlow = 0;
+      if (pl.char && pl.char.id === "jeong_siwoo") {
+        pl.ultCd = 0;
+        pl.selfDestructRespawnReset = false;
+      }
       pl.atkAnimTimer = 0; pl.turnSquash = 0; pl.landSquash = 0; pl.hitFlash = 0;
       pl.lastCombatTick = game.tick; pl.dead = false;
       document.getElementById("respawn-modal").classList.add("hidden");
@@ -5332,7 +6681,19 @@
       getActiveVote: () => activeVote,
       getServerVersion: () => serverVersion,
       isPaused: () => externalPaused,
+      getBaseAimVector,
       findAutoAimTarget,
+      tryFireAttack,
+      triggerUniversalDash,
+      getCamera,
+      getModeSpeedMult,
+      isNightHunterHiddenFromLocal,
+      isMonsterLocallyRbcControlled,
+      isLocalControlsLockedByRbc,
+      getInputMode: () => inputMode,
+      setInputMode: (m) => { inputMode = m === "touch" ? "touch" : "pc"; applyInputModeUI(); },
+      sendPlayerStateNow,
+      setNextHyenaCell: (k) => { game.player._nextHyenaCell = k || null; },
       physics: game.physics,
       WIRYE_MAP,
       PHYSICS_ENGINE,
@@ -5357,20 +6718,24 @@
       lastFrameTime = ts;
       if (elapsed < 0) elapsed = 0;
       if (elapsed > 100) elapsed = 100;
-      if (gameRunning) {
-        frameAccumulator += elapsed;
-        let steps = 0;
-        while (frameAccumulator >= FIXED_STEP_MS && steps < 5) {
-          updateGame();
-          frameAccumulator -= FIXED_STEP_MS;
-          steps++;
+      try {
+        if (gameRunning) {
+          frameAccumulator += elapsed;
+          let steps = 0;
+          while (frameAccumulator >= FIXED_STEP_MS && steps < 5) {
+            updateGame();
+            frameAccumulator -= FIXED_STEP_MS;
+            steps++;
+          }
+          drawGame();
+        } else {
+          frameAccumulator = 0;
+          updateSelectPreviewCanvas();
         }
-        drawGame();
-      } else {
-        frameAccumulator = 0;
-        updateSelectPreviewCanvas();
+      } catch (err) {
+        console.error("[mainLoop]", err);
       }
-      rafId = requestAnimationFrame(mainLoop);
+      if (!externalPaused) rafId = requestAnimationFrame(mainLoop);
     }
     function startLoop() {
       lastFrameTime = 0;

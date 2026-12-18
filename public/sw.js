@@ -1,4 +1,4 @@
-const CACHE_NAME = "novel-game-v18";
+const CACHE_NAME = "novel-game-v23";
 const ASSETS = [
   "/",
   "/index.html",
@@ -22,6 +22,9 @@ const ASSETS = [
   "/assets/pixel/sprites/kim_junhyuk.png",
   "/assets/pixel/sprites/shin_dongbin.png",
   "/assets/pixel/sprites/kim_hajin.png",
+  "/assets/pixel/sprites/lee_hyena.png",
+  "/assets/pixel/sprites/jeong_siwoo.png",
+  "/assets/pixel/sprites/jeon_hyunjun.png",
   "/assets/pixel/sprites/giraffe.png",
   "/assets/pixel/sprites/slime.png",
   "/assets/pixel/sprites/wolf.png",
