@@ -2319,6 +2319,85 @@
     return best;
   }
 
+  function drawPixelPropSprite(ctx, p) {
+    // Crisp 2px pixel-art object rendering (no emoji circles)
+    const t = p.type;
+    if (t === "cart") {
+      // Shopping cart
+      ctx.fillStyle = "rgba(15,23,42,0.35)"; ctx.fillRect(-13, 9, 26, 5);
+      ctx.fillStyle = "#2563EB"; ctx.fillRect(-14, -10, 4, 14); // handle bar
+      ctx.fillStyle = "#1E40AF"; ctx.fillRect(-16, -11, 5, 3);  // grip
+      ctx.fillStyle = "#94A3B8"; ctx.fillRect(-10, -8, 22, 13); // basket outer
+      ctx.fillStyle = "#E2E8F0"; ctx.fillRect(-8, -6, 18, 9);   // basket inner
+      ctx.fillStyle = "#64748B";
+      ctx.fillRect(-4, -6, 2, 9); ctx.fillRect(2, -6, 2, 9); ctx.fillRect(7, -6, 2, 9);
+      ctx.fillRect(-8, -2, 18, 2);
+      ctx.fillStyle = "#475569"; ctx.fillRect(-10, 5, 22, 3);   // base frame
+      ctx.fillStyle = "#0F172A"; ctx.fillRect(-9, 8, 5, 5); ctx.fillRect(5, 8, 5, 5); // wheels
+      ctx.fillStyle = "#CBD5E1"; ctx.fillRect(-7, 10, 2, 2); ctx.fillRect(7, 10, 2, 2);
+    } else if (t === "scooter") {
+      // Shared electric kickboard
+      ctx.fillStyle = "rgba(15,23,42,0.35)"; ctx.fillRect(-12, 9, 24, 4);
+      ctx.fillStyle = "#84CC16"; ctx.fillRect(-10, -13, 8, 3);  // lime handlebar
+      ctx.fillStyle = "#1E293B"; ctx.fillRect(-7, -10, 3, 17);  // stem
+      ctx.fillStyle = "#A3E635"; ctx.fillRect(-7, -8, 3, 5);    // accent stripe
+      ctx.fillStyle = "#334155"; ctx.fillRect(-8, 6, 20, 4);    // deck
+      ctx.fillStyle = "#84CC16"; ctx.fillRect(-6, 7, 16, 2);
+      ctx.fillStyle = "#0F172A"; ctx.fillRect(-11, 8, 5, 5); ctx.fillRect(8, 8, 5, 5); // wheels
+      ctx.fillStyle = "#E2E8F0"; ctx.fillRect(-9, 10, 2, 2); ctx.fillRect(10, 10, 2, 2);
+    } else if (t === "hydrant") {
+      // Fire hydrant
+      ctx.fillStyle = "rgba(15,23,42,0.38)"; ctx.fillRect(-9, 10, 18, 4);
+      ctx.fillStyle = "#991B1B"; ctx.fillRect(-8, 7, 16, 4);    // base flange
+      ctx.fillStyle = "#EF4444"; ctx.fillRect(-6, -8, 12, 16);  // body
+      ctx.fillStyle = "#FCA5A5"; ctx.fillRect(-4, -6, 3, 12);   // highlight
+      ctx.fillStyle = "#DC2626"; ctx.fillRect(-10, -4, 4, 5); ctx.fillRect(6, -4, 4, 5); // side nozzles
+      ctx.fillStyle = "#E2E8F0"; ctx.fillRect(-11, -3, 2, 3); ctx.fillRect(9, -3, 2, 3);
+      ctx.fillStyle = "#B91C1C"; ctx.fillRect(-7, -10, 14, 3);  // dome rim
+      ctx.fillStyle = "#EF4444"; ctx.fillRect(-4, -13, 8, 3);   // top cap
+      ctx.fillStyle = "#FDE047"; ctx.fillRect(-2, -15, 4, 2);   // bolt
+    } else if (t === "bench") {
+      // Park wooden bench
+      ctx.fillStyle = "rgba(15,23,42,0.35)"; ctx.fillRect(-15, 8, 30, 4);
+      ctx.fillStyle = "#1E293B"; ctx.fillRect(-13, -7, 3, 17); ctx.fillRect(10, -7, 3, 17); // legs
+      ctx.fillStyle = "#92400E"; ctx.fillRect(-15, -9, 30, 5);  // backrest slat 1
+      ctx.fillStyle = "#B45309"; ctx.fillRect(-15, -3, 30, 4);  // backrest slat 2
+      ctx.fillStyle = "#D97706"; ctx.fillRect(-16, 2, 32, 5);   // seat plank
+      ctx.fillStyle = "#F59E0B"; ctx.fillRect(-15, 3, 30, 2);   // highlight
+    } else if (t === "trash") {
+      // Street trash bin
+      ctx.fillStyle = "rgba(15,23,42,0.35)"; ctx.fillRect(-9, 10, 18, 4);
+      ctx.fillStyle = "#334155"; ctx.fillRect(-8, -6, 16, 17);  // body
+      ctx.fillStyle = "#475569"; ctx.fillRect(-6, -4, 12, 13);
+      ctx.fillStyle = "#64748B"; ctx.fillRect(-10, -10, 20, 4); // lid
+      ctx.fillStyle = "#94A3B8"; ctx.fillRect(-4, -12, 8, 2);   // handle
+      ctx.fillStyle = "#38BDF8"; ctx.fillRect(-4, 0, 8, 5);     // recycle badge
+      ctx.fillStyle = "#E0F2FE"; ctx.fillRect(-2, 1, 4, 3);
+    } else if (t === "tram_ctrl") {
+      // Wirye Line Tram Signal Box
+      ctx.fillStyle = "rgba(15,23,42,0.38)"; ctx.fillRect(-8, 11, 16, 4);
+      ctx.fillStyle = "#475569"; ctx.fillRect(-3, -2, 6, 14);   // pole
+      ctx.fillStyle = "#EAB308"; ctx.fillRect(-9, -15, 18, 14); // signal housing
+      ctx.fillStyle = "#1E293B"; ctx.fillRect(-7, -13, 14, 10); // screen
+      ctx.fillStyle = "#22C55E"; ctx.fillRect(-5, -11, 4, 4);   // green light
+      ctx.fillStyle = "#FACC15"; ctx.fillRect(1, -11, 4, 4);    // yellow light
+      ctx.fillStyle = "#38BDF8"; ctx.fillRect(-5, -6, 10, 2);   // track bar
+    } else if (t === "manhole") {
+      // Sewer Manhole cover
+      ctx.fillStyle = "#1E293B"; ctx.fillRect(-12, -10, 24, 20);
+      ctx.fillStyle = "#334155"; ctx.fillRect(-10, -12, 20, 24);
+      ctx.fillStyle = "#475569"; ctx.fillRect(-9, -9, 18, 18);
+      ctx.fillStyle = "#0F172A";
+      ctx.fillRect(-7, -1, 14, 2); ctx.fillRect(-1, -7, 2, 14);
+      ctx.fillRect(-6, -6, 3, 3); ctx.fillRect(3, -6, 3, 3);
+      ctx.fillRect(-6, 3, 3, 3); ctx.fillRect(3, 3, 3, 3);
+      ctx.fillStyle = "#94A3B8"; ctx.fillRect(-8, -8, 16, 1);
+    } else {
+      ctx.fillStyle = p.color || "#F59E0B";
+      ctx.fillRect(-8, -8, 16, 16);
+    }
+  }
+
   function drawInteractProps(ctx, vx, vy, vw, vh, tick) {
     const now = Date.now();
     const pulse = 0.5 + 0.5 * Math.sin((tick || 0) * 0.09);
@@ -2328,27 +2407,25 @@
       if (p.x + 48 < vx || p.x - 48 > vx + vw || p.y + 48 < vy || p.y - 48 > vy + vh) continue;
       const onCd = (p.cdUntil || 0) > now;
       ctx.save();
-      ctx.translate(p.x, p.y);
-      ctx.globalAlpha = onCd ? 0.36 : 1;
+      ctx.translate(Math.round(p.x), Math.round(p.y));
+      ctx.globalAlpha = onCd ? 0.38 : 1;
 
-      ctx.beginPath();
-      ctx.arc(0, 0, 21 + (onCd ? 0 : pulse * 4), 0, Math.PI * 2);
-      ctx.fillStyle = onCd ? "rgba(100,116,139,0.2)" : p.color + "33";
-      ctx.fill();
-      ctx.lineWidth = 2.2;
-      ctx.strokeStyle = onCd ? "rgba(148,163,184,0.45)" : p.color;
-      ctx.stroke();
+      if (!onCd) {
+        // Subtle ground highlight ring so interactive pixel props are easy to spot
+        ctx.strokeStyle = (p.color || "#F59E0B") + "88";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.ellipse(0, 10, 15 + pulse * 2.5, 6 + pulse * 1.1, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
 
-      ctx.fillStyle = "rgba(15,23,42,0.9)";
-      ctx.beginPath(); ctx.arc(0, 0, 15, 0, Math.PI * 2); ctx.fill();
-
-      ctx.font = "16px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.fillText(p.icon, 0, 1);
+      drawPixelPropSprite(ctx, p);
 
       if (onCd) {
         const rem = Math.ceil(((p.cdUntil || 0) - now) / 1000);
-        ctx.font = "bold 10px sans-serif"; ctx.fillStyle = "#E2E8F0";
-        ctx.fillText(rem + "s", 0, 25);
+        ctx.font = "bold 10px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillStyle = "#0F172A"; ctx.fillText(rem + "s", 1, 21);
+        ctx.fillStyle = "#F8FAFC"; ctx.fillText(rem + "s", 0, 20);
       }
       ctx.restore();
     }

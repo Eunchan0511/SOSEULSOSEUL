@@ -489,7 +489,163 @@
   // ===========================================================================
   // 1. GUARDIAN TALES-GRADE CHARACTER & GIRAFFE SPRITE RENDERER
   // ===========================================================================
+  function drawCustomNewCharPixel(ctx, char, ox, oy, scale, dir, step, tick, opts) {
+    const id = char.id;
+    const isMoving = !!opts.moving;
+    const walkBob = isMoving ? Math.round(Math.sin((opts.runPhase || tick * 0.25)) * 2.5) : Math.round(Math.sin(tick * 0.08) * 1);
+    const fitBox = !!opts.fitBox;
+    const cx = fitBox ? ox + (opts.boxW || 80) * 0.5 : ox + 24 * scale;
+    const cy = fitBox ? oy + (opts.boxH || 80) * 0.62 : oy + 32 * scale;
+    const s = fitBox ? Math.min((opts.boxW || 80), (opts.boxH || 80)) / 48 : scale * 1.15;
+    const flip = (dir === "left" || (dir !== "right" && opts.lastFlipX)) ? -1 : 1;
+
+    ctx.save();
+    ctx.translate(Math.round(cx), Math.round(cy + walkBob * s * 0.6));
+    ctx.scale(flip * s, s);
+
+    if (id === "jeong_haejun") {
+      // 정해준: 큰 덩치 + 로열 블루(#2563EB) + 긴 창
+      ctx.fillStyle = "rgba(15,23,42,0.4)"; ctx.fillRect(-14, 12, 28, 6);
+      // Legs
+      ctx.fillStyle = "#1E293B"; ctx.fillRect(-10, 4, 8, 11); ctx.fillRect(2, 4, 8, 11);
+      // Broad torso
+      ctx.fillStyle = "#2563EB"; ctx.fillRect(-13, -12, 26, 18);
+      ctx.fillStyle = "#1D4ED8"; ctx.fillRect(-13, -12, 26, 4);
+      ctx.fillStyle = "#93C5FD"; ctx.fillRect(-4, -10, 8, 14); // armor stripe
+      // Shoulders / Arms
+      ctx.fillStyle = "#1E40AF"; ctx.fillRect(-17, -11, 5, 13); ctx.fillRect(12, -11, 5, 13);
+      ctx.fillStyle = "#FDBA74"; ctx.fillRect(-17, 1, 5, 4); ctx.fillRect(12, 1, 5, 4);
+      // Head
+      ctx.fillStyle = "#FED7AA"; ctx.fillRect(-8, -24, 16, 12);
+      ctx.fillStyle = "#0F172A"; ctx.fillRect(-9, -27, 18, 6); ctx.fillRect(-9, -23, 3, 5); // hair
+      ctx.fillStyle = "#0F172A"; ctx.fillRect(-4, -19, 2, 3); ctx.fillRect(3, -19, 2, 3);  // eyes
+      // Spear held on right
+      const swing = (opts.atkAnim > 0) ? Math.sin((opts.atkAnim / (opts.atkMaxAnim || 18)) * Math.PI) * 0.9 : 0;
+      ctx.save();
+      ctx.translate(14, -4);
+      ctx.rotate(-0.25 + swing);
+      ctx.fillStyle = "#78350F"; ctx.fillRect(-2, -24, 3, 38); // shaft
+      ctx.fillStyle = "#E2E8F0"; ctx.fillRect(-4, -33, 7, 10); // blade
+      ctx.fillStyle = "#60A5FA"; ctx.fillRect(-2, -31, 3, 7);
+      ctx.restore();
+    } else if (id === "kwon_seokjun") {
+      // 권석준: 통통한 체형 + 경질 앰버(#D97706) + 경질화된 주먹
+      ctx.fillStyle = "rgba(15,23,42,0.38)"; ctx.fillRect(-13, 12, 26, 5);
+      ctx.fillStyle = "#334155"; ctx.fillRect(-9, 4, 7, 10); ctx.fillRect(2, 4, 7, 10);
+      // Chubby torso
+      ctx.fillStyle = "#D97706"; ctx.fillRect(-12, -11, 24, 17);
+      ctx.fillStyle = "#B45309"; ctx.fillRect(-12, 2, 24, 4);
+      ctx.fillStyle = "#FEF3C7"; ctx.fillRect(-5, -9, 10, 11); // inner tee
+      // Hardened stone fists
+      ctx.fillStyle = "#78716C"; ctx.fillRect(-17, -7, 6, 13); ctx.fillRect(11, -7, 6, 13);
+      ctx.fillStyle = "#A8A29E"; ctx.fillRect(-18, 0, 7, 7); ctx.fillRect(11, 0, 7, 7);
+      ctx.fillStyle = "#F59E0B"; ctx.fillRect(-16, 2, 3, 2); ctx.fillRect(13, 2, 3, 2);
+      // Head
+      ctx.fillStyle = "#FED7AA"; ctx.fillRect(-8, -23, 16, 12);
+      ctx.fillStyle = "#292524"; ctx.fillRect(-9, -26, 18, 5); ctx.fillRect(-9, -22, 3, 4);
+      ctx.fillStyle = "#0F172A"; ctx.fillRect(-4, -18, 2, 3); ctx.fillRect(3, -18, 2, 3);
+    } else if (id === "kim_gaon") {
+      // 김가온: 날렵한 딜러 + 안경 + 마스크 + 사이버 시안(#06B6D4) + 권총
+      ctx.fillStyle = "rgba(15,23,42,0.36)"; ctx.fillRect(-10, 12, 20, 4);
+      ctx.fillStyle = "#0F172A"; ctx.fillRect(-7, 4, 5, 10); ctx.fillRect(2, 4, 5, 10);
+      // Slim jacket
+      ctx.fillStyle = "#0F172A"; ctx.fillRect(-9, -11, 18, 16);
+      ctx.fillStyle = "#06B6D4"; ctx.fillRect(-9, -11, 4, 15); ctx.fillRect(5, -11, 4, 15);
+      ctx.fillStyle = "#E2E8F0"; ctx.fillRect(-3, -9, 6, 12);
+      // Arms + Pistol
+      ctx.fillStyle = "#1E293B"; ctx.fillRect(-12, -9, 4, 11); ctx.fillRect(8, -9, 4, 11);
+      ctx.fillStyle = "#38BDF8"; ctx.fillRect(11, -4, 9, 4); ctx.fillRect(11, -1, 3, 4); // pistol
+      // Head + Glasses + Mask
+      ctx.fillStyle = "#FED7AA"; ctx.fillRect(-7, -23, 14, 12);
+      ctx.fillStyle = "#0F172A"; ctx.fillRect(-8, -26, 16, 6); // hair
+      // Glasses
+      ctx.fillStyle = "#38BDF8"; ctx.fillRect(-6, -19, 5, 4); ctx.fillRect(1, -19, 5, 4);
+      ctx.fillStyle = "#0F172A"; ctx.fillRect(-5, -18, 3, 2); ctx.fillRect(2, -18, 3, 2);
+      ctx.fillStyle = "#E2E8F0"; ctx.fillRect(-1, -18, 2, 1); // bridge
+      // Mask covering lower face
+      ctx.fillStyle = "#F8FAFC"; ctx.fillRect(-6, -15, 12, 4);
+      ctx.fillStyle = "#94A3B8"; ctx.fillRect(-5, -14, 10, 1);
+    }
+    ctx.restore();
+  }
+
+  function drawCustomNewMonsterPixel(ctx, m, tick) {
+    const kind = m.kind;
+    const phase = typeof m.animPhase === "number" ? m.animPhase : (tick * 0.16 + (m.phase || 0));
+    const flip = ((m.vx || 0) < -0.15) ? -1 : 1;
+    const hop = (kind === "orangutan" && (m.leapTimer > 0 || Math.sin(phase) > 0.4))
+      ? Math.round(Math.abs(Math.sin(phase)) * (m.leapTimer > 0 ? 22 : 9))
+      : (kind === "lion" ? Math.round(Math.abs(Math.sin(phase * 1.3)) * 5) : 0);
+
+    ctx.save();
+    ctx.translate(Math.round(m.x), Math.round(m.y));
+    // Shadow
+    ctx.fillStyle = "rgba(15,23,42,0.42)";
+    ctx.beginPath(); ctx.ellipse(0, 14, kind === "spider" ? 16 : 21, 7, 0, 0, Math.PI * 2); ctx.fill();
+
+    ctx.translate(0, -hop);
+    ctx.scale(flip, 1);
+    if (m.hit > 0) ctx.filter = "brightness(1.8)";
+
+    if (kind === "orangutan") {
+      // 아크로바틱 오랑우탄: 긴 주황갈색 팔 + 역동적 도약
+      const armSwing = Math.round(Math.sin(phase * 1.4) * 8);
+      // Long acrobatic arms
+      ctx.fillStyle = "#C2410C";
+      ctx.fillRect(-24, -10 + armSwing, 10, 26);
+      ctx.fillRect(14, -10 - armSwing, 10, 26);
+      ctx.fillStyle = "#7C2D12";
+      ctx.fillRect(-25, 12 + armSwing, 11, 7); ctx.fillRect(14, 12 - armSwing, 11, 7);
+      // Body
+      ctx.fillStyle = "#EA580C"; ctx.fillRect(-14, -14, 28, 24);
+      ctx.fillStyle = "#9A3412"; ctx.fillRect(-10, -8, 20, 14);
+      // Legs
+      ctx.fillStyle = "#9A3412"; ctx.fillRect(-11, 8, 8, 9); ctx.fillRect(3, 8, 8, 9);
+      // Head + cheek pads
+      ctx.fillStyle = "#EA580C"; ctx.fillRect(-12, -26, 24, 15);
+      ctx.fillStyle = "#FDBA74"; ctx.fillRect(-7, -23, 14, 10);
+      ctx.fillStyle = "#FEF08A"; ctx.fillRect(-5, -21, 3, 3); ctx.fillRect(2, -21, 3, 3); // glowing eyes
+      ctx.fillStyle = "#431407"; ctx.fillRect(-4, -16, 8, 2);
+    } else if (kind === "lion") {
+      // 갈기 사자 마물: 풍성한 붉은갈기 + 돌진형 몸체
+      const runOff = Math.round(Math.sin(phase * 2) * 4);
+      ctx.fillStyle = "#D97706"; ctx.fillRect(-18, -8, 32, 18); // torso
+      ctx.fillStyle = "#F59E0B"; ctx.fillRect(-15, -5, 24, 10);
+      // Legs
+      ctx.fillStyle = "#B45309";
+      ctx.fillRect(-16 + runOff, 8, 7, 10); ctx.fillRect(-5 - runOff, 8, 7, 10);
+      ctx.fillRect(6 + runOff, 8, 7, 10);
+      // Tail
+      ctx.fillStyle = "#B45309"; ctx.fillRect(-24, -10, 7, 4); ctx.fillStyle = "#7C2D12"; ctx.fillRect(-27, -12, 5, 5);
+      // Mane + Head
+      ctx.fillStyle = "#9A3412"; ctx.fillRect(4, -22, 22, 22);
+      ctx.fillStyle = "#B45309"; ctx.fillRect(6, -20, 18, 18);
+      ctx.fillStyle = "#F59E0B"; ctx.fillRect(9, -16, 13, 12);
+      ctx.fillStyle = "#EF4444"; ctx.fillRect(11, -14, 3, 3); ctx.fillRect(17, -14, 3, 3); // fierce eyes
+      ctx.fillStyle = "#FEF3C7"; ctx.fillRect(12, -7, 2, 3); ctx.fillRect(17, -7, 2, 3); // fangs
+    } else if (kind === "spider") {
+      // 독거미 마물: 8개 다리 + 보라/형광독 복부
+      const legWig = Math.round(Math.sin(phase * 2.4) * 3);
+      ctx.fillStyle = "#1E1B4B";
+      for (let k = -1; k <= 1; k++) {
+        ctx.fillRect(-22, -4 + k * 6 + (k % 2 ? legWig : -legWig), 12, 3);
+        ctx.fillRect(10, -4 + k * 6 - (k % 2 ? legWig : -legWig), 12, 3);
+      }
+      ctx.fillStyle = "#312E81"; ctx.fillRect(-12, -10, 24, 18); // abdomen
+      ctx.fillStyle = "#A855F7"; ctx.fillRect(-8, -7, 16, 10);
+      ctx.fillStyle = "#4ADE80"; ctx.fillRect(-4, -4, 8, 4);     // venom hourglass
+      ctx.fillStyle = "#0F172A"; ctx.fillRect(-8, 4, 16, 9);     // head
+      ctx.fillStyle = "#EF4444";
+      ctx.fillRect(-6, 7, 3, 3); ctx.fillRect(-1, 6, 3, 3); ctx.fillRect(4, 7, 3, 3); // multi eyes
+    }
+    ctx.restore();
+  }
+
   function drawCharHiRes(ctx, char, ox, oy, scale, dir, step, tick, opts) {
+    if (char && (char.id === "jeong_haejun" || char.id === "kwon_seokjun" || char.id === "kim_gaon")) {
+      drawCustomNewCharPixel(ctx, char, ox, oy, scale, dir, step, tick, opts || {});
+      return;
+    }
     opts = opts || {};
     dir = dir || "down";
     step = step === undefined ? 1 : step;
@@ -735,7 +891,10 @@
     slime: { sw: 68,  sh: 68,  dw: 62,  dh: 62,  spd: 8, shRx: 18, shRy: 5,  footOff: 16 },
     wolf:  { sw: 96,  sh: 80,  dw: 90,  dh: 75,  spd: 6, shRx: 25, shRy: 6,  footOff: 18 },
     golem: { sw: 108, sh: 104, dw: 100, dh: 96,  spd: 9, shRx: 29, shRy: 8,  footOff: 22 },
-    boss:  { sw: 168, sh: 148, dw: 168, dh: 148, spd: 8, shRx: 50, shRy: 12, footOff: 32 }
+    boss:  { sw: 168, sh: 148, dw: 168, dh: 148, spd: 8, shRx: 50, shRy: 12, footOff: 32 },
+    orangutan: { sw: 96, sh: 88, drawW: 66, drawH: 60, footOff: 16, shadowR: 22 },
+    lion:      { sw: 96, sh: 88, drawW: 70, drawH: 62, footOff: 16, shadowR: 24 },
+    spider:    { sw: 96, sh: 88, drawW: 54, drawH: 48, footOff: 13, shadowR: 18 }
   };
 
   function drawMonsterAttackOverlay(ctx, m, ax, ay, p) {
@@ -791,6 +950,10 @@
   }
 
   function drawMonsterHiRes(ctx, m, tick) {
+    if (m && (m.kind === "orangutan" || m.kind === "lion" || m.kind === "spider")) {
+      drawCustomNewMonsterPixel(ctx, m, tick || 0);
+      return;
+    }
     tick = tick || 0;
     const meta = MONSTER_META[m.kind] || MONSTER_META.slime;
     const img = getSheet(m.kind);

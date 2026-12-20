@@ -130,7 +130,10 @@
     kim_hajin: 1020,
     lee_hyena: 1020,
     jeong_siwoo: 1020,
-    jeon_hyunjun: 1020
+    jeon_hyunjun: 1020,
+    jeong_haejun: 1480,
+    kwon_seokjun: 1180,
+    kim_gaon: 920
   };
 
   const LIST = [
