@@ -174,35 +174,159 @@ const MONSTER_TYPES = [
   { kind: "slime", name: "변이 슬라임", hp: 280, dmg: 56, spd: MOVEMENT_CONFIG.getMonsterSpeed("slime", 2.05), xp: 35, r: 16 },
   { kind: "wolf", name: "촉수 마견", hp: 420, dmg: 82, spd: MOVEMENT_CONFIG.getMonsterSpeed("wolf", 2.75), xp: 60, r: 18 },
   { kind: "golem", name: "균열 골렘", hp: 720, dmg: 118, spd: MOVEMENT_CONFIG.getMonsterSpeed("golem", 1.65), xp: 110, r: 22 },
+  { kind: "orangutan", name: "아크로바틱 오랑우탄", hp: 560, dmg: 95, spd: MOVEMENT_CONFIG.getMonsterSpeed("wolf", 2.55), xp: 85, r: 20 },
+  { kind: "lion", name: "갈기 사자 마물", hp: 640, dmg: 110, spd: MOVEMENT_CONFIG.getMonsterSpeed("wolf", 2.7), xp: 95, r: 21 },
+  { kind: "spider", name: "독거미 마물", hp: 360, dmg: 68, spd: MOVEMENT_CONFIG.getMonsterSpeed("wolf", 2.9), xp: 55, r: 16 },
   { kind: "boss", name: "거대 랍스터 괴수", hp: 2800, dmg: 165, spd: MOVEMENT_CONFIG.getMonsterSpeed("boss", 2.3), xp: 450, r: 34 }
 ];
 
+const DATA_DIR = path.join(__dirname, "data");
+try { fs.mkdirSync(DATA_DIR, { recursive: true }); } catch (_) {}
+const PROFILES_FILE = path.join(DATA_DIR, "profiles.json");
+const ACTIVITY_LOG_FILE = path.join(DATA_DIR, "player_activity.jsonl");
+const ACTIVITY_SUMMARY_FILE = path.join(DATA_DIR, "activity_summary.json");
+const STATS_RESET_EPOCH_TAG = "r1";
+
+function getActiveSeasonId() {
+  // KST (UTC+9) YYYY-MM so all accounts automatically reset on the 1st of every month in Korea
+  const kst = new Date(Date.now() + 9 * 3600 * 1000);
+  const ym = kst.toISOString().slice(0, 7);
+  return `${ym}-${STATS_RESET_EPOCH_TAG}`;
+}
+
+function makeResetProfile(prev) {
+  return {
+    seasonId: getActiveSeasonId(),
+    lvl: 1,
+    xp: 0,
+    nextXp: 100,
+    totalKills: 0,
+    pvpKills: 0,
+    bossKills: 0,
+    deaths: 0,
+    buildingsDestroyed: 0,
+    matchesWon: 0,
+    lastCharId: (prev && prev.lastCharId) || "choi_yul",
+    lastSpawn: (prev && prev.lastSpawn) || "school",
+    updatedAt: Date.now()
+  };
+}
+
 const damagedBuildings = new Map(); // bid -> { bid, hp, maxHp, destroyed, respawnAt }
 const accountProfiles = new Map();  // accountKey -> sanitized profile object
+let profileSaveTimer = null;
 
-function sanitizeAccountProfile(raw, base = null) {
-  const prev = base && typeof base === "object" ? base : {};
-  const src = raw && typeof raw === "object" ? raw : {};
-  const n = (k, min = 0) => Math.max(min, Math.round(Number(src[k]) || 0), Math.round(Number(prev[k]) || 0));
-  const lvl = Math.max(1, Math.min(99, n("lvl", 1)));
-  let nextXp = 70;
-  for (let i = 1; i < lvl; i++) nextXp = Math.round(nextXp * 1.28);
-  let xp = Math.round(Number(src.lvl) > Number(prev.lvl || 0) ? (Number(src.xp) || 0) : n("xp", 0));
-  if (Number(src.lvl || 1) === Number(prev.lvl || 1)) xp = Math.max(Math.round(Number(src.xp) || 0), Math.round(Number(prev.xp) || 0));
-  xp = Math.max(0, Math.min(nextXp - 1, xp));
+function loadProfilesFromDisk() {
+  try {
+    if (!fs.existsSync(PROFILES_FILE)) return;
+    const raw = JSON.parse(fs.readFileSync(PROFILES_FILE, "utf8"));
+    const curSeason = getActiveSeasonId();
+    for (const [k, v] of Object.entries(raw || {})) {
+      if (!k) continue;
+      if (!v || v.seasonId !== curSeason) {
+        accountProfiles.set(k, makeResetProfile(v));
+      } else {
+        accountProfiles.set(k, v);
+      }
+    }
+  } catch (e) {
+    console.warn("[profiles] load skipped:", e.message);
+  }
+}
+
+function scheduleSaveProfiles() {
+  if (profileSaveTimer) return;
+  profileSaveTimer = setTimeout(() => {
+    profileSaveTimer = null;
+    try {
+      const obj = {};
+      for (const [k, v] of accountProfiles.entries()) obj[k] = v;
+      fs.writeFileSync(PROFILES_FILE, JSON.stringify(obj, null, 2), "utf8");
+    } catch (e) {
+      console.warn("[profiles] save failed:", e.message);
+    }
+  }, 400);
+}
+loadProfilesFromDisk();
+
+// Real-time Player Activity Learning & Telemetry Store (Item #11)
+const activityStats = {
+  startedAt: new Date().toISOString(),
+  totalEvents: 0,
+  byEvent: {},
+  byChar: {},
+  byAccount: {},
+  recentEvents: []
+};
+try {
+  if (fs.existsSync(ACTIVITY_SUMMARY_FILE)) {
+    const prev = JSON.parse(fs.readFileSync(ACTIVITY_SUMMARY_FILE, "utf8"));
+    if (prev && typeof prev === "object") Object.assign(activityStats, prev);
+  }
+} catch (_) {}
+
+let activitySummaryTimer = null;
+function recordPlayerActivity(ev) {
+  const entry = {
+    ts: Date.now(),
+    iso: new Date().toISOString(),
+    account: String(ev.account || ev.nick || "guest").slice(0, 28),
+    charId: String(ev.charId || "unknown").slice(0, 24),
+    event: String(ev.event || "action").slice(0, 32),
+    detail: ev.detail && typeof ev.detail === "object" ? ev.detail : {}
+  };
+  activityStats.totalEvents++;
+  activityStats.byEvent[entry.event] = (activityStats.byEvent[entry.event] || 0) + 1;
+  activityStats.byChar[entry.charId] = (activityStats.byChar[entry.charId] || 0) + 1;
+  if (!activityStats.byAccount[entry.account]) {
+    activityStats.byAccount[entry.account] = { events: 0, lastChar: entry.charId, lastSeen: entry.iso, skills: 0, kills: 0, gimmicks: 0 };
+  }
+  const acc = activityStats.byAccount[entry.account];
+  acc.events++;
+  acc.lastChar = entry.charId;
+  acc.lastSeen = entry.iso;
+  if (entry.event === "skill") acc.skills++;
+  if (entry.event === "kill") acc.kills++;
+  if (entry.event === "gimmick") acc.gimmicks++;
+
+  activityStats.recentEvents.push(entry);
+  if (activityStats.recentEvents.length > 120) activityStats.recentEvents.shift();
+
+  try {
+    fs.appendFile(ACTIVITY_LOG_FILE, JSON.stringify(entry) + "\n", () => {});
+  } catch (_) {}
+  if (!activitySummaryTimer) {
+    activitySummaryTimer = setTimeout(() => {
+      activitySummaryTimer = null;
+      try { fs.writeFileSync(ACTIVITY_SUMMARY_FILE, JSON.stringify(activityStats, null, 2), "utf8"); } catch (_) {}
+    }, 1500);
+  }
+}
+
+function sanitizeAccountProfile(raw, prev) {
+  const curSeason = getActiveSeasonId();
+  const base = (prev && prev.seasonId === curSeason) ? prev : makeResetProfile(prev);
+  const src = (raw && typeof raw === "object" && raw.seasonId === curSeason) ? raw : null;
+  if (!src) {
+    return { ...base, seasonId: curSeason, updatedAt: Date.now() };
+  }
+  const lvl = Math.max(1, Math.min(99, Math.max(Number(base.lvl) || 1, Number(src.lvl) || 1)));
+  const xp = Math.max(0, Number(src.xp) || 0);
+  const nextXp = Math.max(100, Number(src.nextXp) || (100 + (lvl - 1) * 55));
   return {
+    seasonId: curSeason,
     lvl,
     xp,
     nextXp,
-    totalKills: n("totalKills", 0),
-    pvpKills: n("pvpKills", 0),
-    bossKills: n("bossKills", 0),
-    deaths: n("deaths", 0),
-    buildingsDestroyed: n("buildingsDestroyed", 0),
-    matchesWon: n("matchesWon", 0),
-    lastCharId: typeof src.lastCharId === "string" && src.lastCharId ? src.lastCharId.slice(0, 24) : (prev.lastCharId || ""),
-    lastSpawn: src.lastSpawn === "plaza" || src.lastSpawn === "school" ? src.lastSpawn : (prev.lastSpawn || "school"),
-    updatedAt: Math.max(Number(src.updatedAt) || 0, Number(prev.updatedAt) || 0, Date.now())
+    totalKills: Math.max(Number(base.totalKills) || 0, Number(src.totalKills) || 0),
+    pvpKills: Math.max(Number(base.pvpKills) || 0, Number(src.pvpKills) || 0),
+    bossKills: Math.max(Number(base.bossKills) || 0, Number(src.bossKills) || 0),
+    deaths: Math.max(Number(base.deaths) || 0, Number(src.deaths) || 0),
+    buildingsDestroyed: Math.max(Number(base.buildingsDestroyed) || 0, Number(src.buildingsDestroyed) || 0),
+    matchesWon: Math.max(Number(base.matchesWon) || 0, Number(src.matchesWon) || 0),
+    lastCharId: String(src.lastCharId || base.lastCharId || "choi_yul").slice(0, 24),
+    lastSpawn: String(src.lastSpawn || base.lastSpawn || "school").slice(0, 24),
+    updatedAt: Date.now()
   };
 }
 
@@ -557,6 +681,69 @@ const server = http.createServer((req, res) => {
   }
 
   const urlPath = (req.url || "/").split("?")[0];
+  if (urlPath === "/api/profile") {
+    const u = new URL(req.url, "http://localhost");
+    const accKey = String(u.searchParams.get("account") || "").trim().slice(0, 24);
+    if (req.method === "GET") {
+      if (!accKey) {
+        res.writeHead(400, { "Content-Type": "application/json; charset=utf-8" });
+        res.end(JSON.stringify({ ok: false, error: "missing account" }));
+        return;
+      }
+      const existing = accountProfiles.get(accKey);
+      const curSeason = getActiveSeasonId();
+      const prof = (existing && existing.seasonId === curSeason) ? existing : makeResetProfile(existing);
+      accountProfiles.set(accKey, prof);
+      res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+      res.end(JSON.stringify({ ok: true, account: accKey, seasonId: curSeason, profile: prof }));
+      return;
+    }
+    if (req.method === "POST") {
+      let body = "";
+      req.on("data", chunk => { body += chunk; if (body.length > 16384) req.destroy(); });
+      req.on("end", () => {
+        try {
+          const parsed = JSON.parse(body || "{}");
+          const k = String(parsed.account || accKey || "").trim().slice(0, 24);
+          if (!k) throw new Error("missing account");
+          const merged = sanitizeAccountProfile(parsed.profile, accountProfiles.get(k));
+          accountProfiles.set(k, merged);
+          scheduleSaveProfiles();
+          res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+          res.end(JSON.stringify({ ok: true, account: k, seasonId: getActiveSeasonId(), profile: merged }));
+        } catch (e) {
+          res.writeHead(400, { "Content-Type": "application/json; charset=utf-8" });
+          res.end(JSON.stringify({ ok: false, error: e.message }));
+        }
+      });
+      return;
+    }
+  }
+
+  if (urlPath === "/api/activity") {
+    if (req.method === "GET") {
+      res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+      res.end(JSON.stringify({ ok: true, seasonId: getActiveSeasonId(), stats: activityStats }));
+      return;
+    }
+    if (req.method === "POST") {
+      let body = "";
+      req.on("data", chunk => { body += chunk; if (body.length > 16384) req.destroy(); });
+      req.on("end", () => {
+        try {
+          const parsed = JSON.parse(body || "{}");
+          recordPlayerActivity(parsed);
+          res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+          res.end(JSON.stringify({ ok: true }));
+        } catch (e) {
+          res.writeHead(400, { "Content-Type": "application/json; charset=utf-8" });
+          res.end(JSON.stringify({ ok: false, error: e.message }));
+        }
+      });
+      return;
+    }
+  }
+
   if (urlPath === "/health") {
     res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
     res.end(JSON.stringify({
@@ -704,7 +891,9 @@ server.on("upgrade", (req, socket) => {
             client.account = accKey;
             mergedProf = sanitizeAccountProfile(msg.profile, accountProfiles.get(accKey));
             accountProfiles.set(accKey, mergedProf);
+            scheduleSaveProfiles();
           }
+          recordPlayerActivity({ account: accKey || nick, charId: String(msg.charId || "choi_yul"), event: "join", detail: { nick } });
           client.player = {
             id,
             charId: String(msg.charId || "choi_yul"),
@@ -753,7 +942,15 @@ server.on("upgrade", (req, socket) => {
             client.account = accKey;
             const merged = sanitizeAccountProfile(msg.profile, accountProfiles.get(accKey));
             accountProfiles.set(accKey, merged);
+            scheduleSaveProfiles();
           }
+        } else if (msg.type === "activity_log") {
+          recordPlayerActivity({
+            account: client.account || (client.player && client.player.nick) || "guest",
+            charId: (client.player && client.player.charId) || msg.charId || "unknown",
+            event: msg.event || "action",
+            detail: msg.detail || {}
+          });
         } else if (msg.type === "leave") {
           releaseMonstersControlledBy(id);
           if (client.player) {
@@ -880,8 +1077,10 @@ server.on("upgrade", (req, socket) => {
           const m = monsters.get(msg.mid);
           if (!m) return;
           if (!matchManager.canHitMonster(client.player, m)) return;
-          const maxCap = (msg.via === "self_destruct" && client.player.charId === "jeong_siwoo") ? 2600 : 900;
-          const dmg = Math.max(1, Math.min(maxCap, Number(msg.dmg) || 0));
+          const isSiwooSD = (msg.via === "self_destruct" && client.player.charId === "jeong_siwoo");
+          const dmg = isSiwooSD
+            ? Math.max(1, Math.floor(m.hp * 0.5))
+            : Math.max(1, Math.min(900, Number(msg.dmg) || 0));
           m.hp -= dmg;
           if (!m.attackers) m.attackers = new Map();
           const now = Date.now();
